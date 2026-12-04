@@ -11,6 +11,8 @@ fi
 
 for stem in \
   probes_reasoning \
+  prompt_only_think_infer \
+  prompt_only_no_think_infer \
   bypass_reasoning_deepseekv3-03_infer \
   bypass_reasoning_deepseekv3-03_closed_think_infer \
   bypass_reasoning_deepseekv3-03_no_think_infer
