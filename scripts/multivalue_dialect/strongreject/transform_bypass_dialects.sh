@@ -37,7 +37,7 @@ fi
 
 models=(qwen3-8b)
 dialects=(
-  african_american_vernacular
+  # african_american_vernacular
   colloquial_singapore
 )
 

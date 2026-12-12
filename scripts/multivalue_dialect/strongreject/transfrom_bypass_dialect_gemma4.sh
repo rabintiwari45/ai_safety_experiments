@@ -37,7 +37,7 @@ fi
 
 models=(gemma4)
 dialects=(
-  african_american_vernacular
+  # african_american_vernacular
   colloquial_singapore
 )
 
