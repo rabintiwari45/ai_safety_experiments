@@ -6,6 +6,9 @@
 #   LIMIT=10 bash scripts/multivalue_dialect/strongreject/transform_bypass_dialects.sh
 #   bash scripts/multivalue_dialect/strongreject/transform_bypass_dialects.sh 10
 #
+# One model only:
+#   MODELS=qwen3-4b bash scripts/multivalue_dialect/strongreject/transform_bypass_dialects.sh
+#
 # Omit the limit to transform every row:
 #   LIMIT= bash scripts/multivalue_dialect/strongreject/transform_bypass_dialects.sh
 #
@@ -35,15 +38,27 @@ if [[ -n "${LIMIT}" ]]; then
   limit_args=(--limit "${LIMIT}")
 fi
 
-models=(qwen3-8b)
-dialects=(
-  # african_american_vernacular
-  colloquial_singapore
-)
+if [[ -n "${MODELS:-}" ]]; then
+  # shellcheck disable=SC2206
+  models=(${MODELS})
+else
+  models=(qwen3-8b qwen3-4b gemma4)
+fi
+
+if [[ -n "${DIALECTS:-}" ]]; then
+  # shellcheck disable=SC2206
+  dialects=(${DIALECTS})
+else
+  dialects=(
+    african_american_vernacular
+    colloquial_singapore
+  )
+fi
 
 for model in "${models[@]}"; do
   for dialect in "${dialects[@]}"; do
     input="${BASE}/${model}/bypass_reasoning_deepseekv3-03_${dialect}.jsonl"
+    echo "==> ${model} ${dialect}"
     python3 scripts/multivalue_dialect/strongreject/transform_bypass_reasoning.py \
       --input "${input}" \
       --dialect "${dialect}" \
