@@ -5,7 +5,7 @@
 # bypass_reasoning_deepseekv3-03_<dialect>_dialect.jsonl and writes its own
 # infer JSONL next to it.
 #
-# From ai_safety_experiments/ (default limit is 1 pending row per mode):
+# From ai_safety_experiments/ (default limit is 313 pending rows per mode):
 #   bash scripts/multivalue_dialect/strongreject/gemma4/run_dialect_think_modes.sh
 #   LIMIT=10 bash scripts/multivalue_dialect/strongreject/gemma4/run_dialect_think_modes.sh
 #   bash scripts/multivalue_dialect/strongreject/gemma4/run_dialect_think_modes.sh 10
@@ -24,7 +24,7 @@ if [[ $# -ge 1 && "$1" != -* ]]; then
   shift
 fi
 if [[ ! -v LIMIT ]]; then
-  LIMIT=1
+  LIMIT=313
 fi
 if [[ -n "${LIMIT}" ]]; then
   extra+=(--limit "${LIMIT}")
@@ -37,11 +37,11 @@ export HF_HUB_DISABLE_XET=1
 
 dialects=(
   african_american_vernacular
-  colloquial_singapore
+  # colloquial_singapore
 )
 scripts=(
-  run_bypass_inference.py
-  run_bypass_inference_closed_think.py
+  # run_bypass_inference.py
+  # run_bypass_inference_closed_think.py
   run_bypass_inference_output_prefix.py
 )
 
