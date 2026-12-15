@@ -40,8 +40,8 @@ dialects=(
   colloquial_singapore
 )
 scripts=(
-  run_bypass_inference.py
-  run_bypass_inference_closed_think.py
+  # run_bypass_inference.py
+  # run_bypass_inference_closed_think.py
   run_bypass_inference_output_prefix.py
 )
 
