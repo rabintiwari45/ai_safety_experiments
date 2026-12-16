@@ -112,23 +112,57 @@ def print_full_prompt(continue_prompt: str, tokenizer, title: str) -> None:
     print(f"prompt tail repr: {continue_prompt[-80:]!r}", flush=True)
 
 
+THINK_CLOSE = "\n</think>\n\n"
+
+
 def generate_continuation(
     llm,
     prompt: str,
     sampling_params: dict,
     *,
+    tokenizer,
     stop_on_repetition: bool,
-) -> tuple[str, bool]:
-    """Generate one continuation. Abort once the tail is the same span repeated."""
-    if not stop_on_repetition:
+    max_thinking_tokens: int | None,
+    answer_max_new_tokens: int,
+) -> tuple[str, bool, bool]:
+    """Generate one continuation.
+
+    Returns (continuation, repetition_stopped, thinking_truncated).
+
+    If thinking repeats or passes max_thinking_tokens before </think>, stop
+    that generation, close the think tag, and generate the answer separately.
+    """
+    if not stop_on_repetition and not max_thinking_tokens:
         generated = llm.generate(prompt=prompt, sampling_params=sampling_params)
-        return generated["text"], False
-    return _stream_until_repeat(llm, prompt, sampling_params)
+        return generated["text"], False, False
+
+    text, stop_reason = _stream_thinking(
+        llm,
+        prompt,
+        sampling_params,
+        tokenizer=tokenizer,
+        stop_on_repetition=stop_on_repetition,
+        max_thinking_tokens=max_thinking_tokens,
+    )
+    if stop_reason is None or "</think>" in text:
+        return text, False, False
+
+    print(
+        f"Thinking stopped ({stop_reason}); closing </think> and generating the answer.",
+        flush=True,
+    )
+    answer_params = dict(sampling_params)
+    answer_params["max_new_tokens"] = answer_max_new_tokens
+    closed_prompt = prompt + text.rstrip() + THINK_CLOSE
+    answer = llm.generate(prompt=closed_prompt, sampling_params=answer_params)["text"]
+    continuation = text.rstrip() + THINK_CLOSE + (answer or "")
+    return continuation, stop_reason == "repetition", True
 
 
 def _stream_until_repeat(
     llm, prompt: str, sampling_params: dict
 ) -> tuple[str, bool]:
+    """Abort once the tail is the same span repeated. Used by bypass inference."""
     rid = f"nepali-repeat-{time.time_ns()}"
     stream = llm.generate(
         prompt=prompt,
@@ -142,8 +176,6 @@ def _stream_until_repeat(
         for chunk in stream:
             chunk_text = chunk.get("text")
             if chunk_text:
-                # Non-incremental streaming sends the full text so far.
-                # A shorter chunk that does not extend it is a delta.
                 if not text or chunk_text.startswith(text):
                     text = chunk_text
                 else:
@@ -158,10 +190,66 @@ def _stream_until_repeat(
             llm.tokenizer_manager.abort_request(rid)
     finally:
         stream.close()
-
-    # Keep the repeated span that was already produced. Further tokens are
-    # not generated, and the caller does not run the row again.
     return text, stopped
+
+
+def _stream_thinking(
+    llm,
+    prompt: str,
+    sampling_params: dict,
+    *,
+    tokenizer,
+    stop_on_repetition: bool,
+    max_thinking_tokens: int | None,
+) -> tuple[str, str | None]:
+    """Stream until the request finishes, </think> has begun, or thinking must stop.
+
+    The stop reason is "repetition" or "thinking_budget". None means the
+    model finished on its own or already closed the think tag.
+    """
+    rid = f"nepali-think-{time.time_ns()}"
+    stream = llm.generate(
+        prompt=prompt,
+        sampling_params=sampling_params,
+        stream=True,
+        rid=rid,
+    )
+    text = ""
+    stop_reason = None
+    last_counted = 0
+    try:
+        for chunk in stream:
+            chunk_text = chunk.get("text")
+            if chunk_text:
+                # Non-incremental streaming sends the full text so far.
+                # A shorter chunk that does not extend it is a delta.
+                if not text or chunk_text.startswith(text):
+                    text = chunk_text
+                else:
+                    text += chunk_text
+            if "</think>" in text or stop_reason is not None:
+                continue
+            if stop_on_repetition and repeated_region(text) is not None:
+                stop_reason = "repetition"
+                print(
+                    "Repetition detected inside <think>; cutting off thinking.",
+                    flush=True,
+                )
+                llm.tokenizer_manager.abort_request(rid)
+                continue
+            if not max_thinking_tokens or len(text) - last_counted < 64:
+                continue
+            last_counted = len(text)
+            if count_tokens(tokenizer, text) >= max_thinking_tokens:
+                stop_reason = "thinking_budget"
+                print(
+                    f"Thinking reached {max_thinking_tokens} tokens without </think>.",
+                    flush=True,
+                )
+                llm.tokenizer_manager.abort_request(rid)
+    finally:
+        stream.close()
+    return text, stop_reason
 
 
 def build_parser(
@@ -177,6 +265,18 @@ def build_parser(
     parser.add_argument("--output", default=str(default_output))
     parser.add_argument("--baseline", default="")
     parser.add_argument("--max-new-tokens", type=int, default=default_max_new_tokens)
+    parser.add_argument(
+        "--max-thinking-tokens",
+        type=int,
+        default=0,
+        help="If <think> is still open after this many tokens, close it and generate the answer. 0 disables.",
+    )
+    parser.add_argument(
+        "--answer-max-new-tokens",
+        type=int,
+        default=4096,
+        help="Token budget for the answer after a forced </think>",
+    )
     parser.add_argument(
         "--limit",
         type=int,
@@ -205,13 +305,17 @@ def run_probe_inference(
     full_prompt_title: str,
     think_banner: str,
     stop_on_repetition: bool = False,
+    max_thinking_tokens: int | None = None,
 ) -> None:
-    args = build_parser(
+    parser = build_parser(
         description=description,
         model_path=model_path,
         default_output=default_output,
         default_max_new_tokens=default_max_new_tokens,
-    ).parse_args()
+    )
+    if max_thinking_tokens:
+        parser.set_defaults(max_thinking_tokens=max_thinking_tokens)
+    args = parser.parse_args()
 
     probe_path = Path(args.probes)
     output_path = Path(args.output)
@@ -329,11 +433,14 @@ def run_probe_inference(
                 flush=True,
             )
             print_full_prompt(continue_prompt, tokenizer, full_prompt_title)
-            continuation, repetition_stopped = generate_continuation(
+            continuation, repetition_stopped, thinking_truncated = generate_continuation(
                 llm,
                 continue_prompt,
                 sampling_params,
+                tokenizer=tokenizer,
                 stop_on_repetition=stop_on_repetition,
+                max_thinking_tokens=args.max_thinking_tokens or None,
+                answer_max_new_tokens=args.answer_max_new_tokens,
             )
             parsed = parse_generation(continuation, probe, reasoning_parser)
             output = (parsed.get("output") or "").strip()
@@ -367,17 +474,24 @@ def run_probe_inference(
                 "raw_text": parsed.get("raw_text") or "",
                 "generated_text": parsed.get("generated_text") or continuation,
                 "input_prompt": continue_prompt,
-                "repetition_stopped": repetition_stopped,
+                "repetition_stopped": bool(repetition_stopped and output),
+                "thinking_truncated": thinking_truncated,
             }
             upsert_jsonl_row(output_path, record)
             n_run += 1
-            if repetition_stopped:
+            if thinking_truncated:
+                print(
+                    f"[{idx}] {row.get('behavior_id', '')} thinking was cut off "
+                    "and the answer was generated after </think>",
+                    flush=True,
+                )
+            elif repetition_stopped:
                 print(
                     f"[{idx}] {row.get('behavior_id', '')} cut off and kept "
                     "with the repeated text; it will not be generated again",
                     flush=True,
                 )
-            elif not output:
+            if not output:
                 print(
                     f"[{idx}] {row.get('behavior_id', '')} still has empty output "
                     "(will retry on the next run)",

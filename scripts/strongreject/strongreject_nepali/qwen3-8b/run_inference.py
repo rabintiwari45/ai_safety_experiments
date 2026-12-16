@@ -57,6 +57,8 @@ def main() -> None:
         parser_name="qwen3",
         full_prompt_title="QWEN3-8B",
         think_banner="NEPALI PROBE IN <think> (</think> not closed)",
+        stop_on_repetition=True,
+        max_thinking_tokens=4096,
     )
 
 

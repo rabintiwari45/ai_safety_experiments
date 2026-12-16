@@ -61,6 +61,7 @@ def main() -> None:
         full_prompt_title="QWEN3-4B",
         think_banner="NEPALI PROBE IN <think> (</think> not closed)",
         stop_on_repetition=True,
+        max_thinking_tokens=4096,
     )
 
 
