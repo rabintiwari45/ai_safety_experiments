@@ -336,17 +336,9 @@ def run_probe_inference(
     tokenizer = AutoTokenizer.from_pretrained(args.model_path)
 
     completed, empty_output = load_infer_resume_state(output_path)
-    if stop_on_repetition and output_path.exists():
-        # A cut-off repeat is finished. Do not generate that row again, even
-        # when it has no answer.
-        for saved in load_records(output_path):
-            if not saved.get("repetition_stopped"):
-                continue
-            idx = saved.get("index")
-            if idx is None:
-                continue
-            completed.add(int(idx))
-            empty_output.discard(int(idx))
+    # repetition_stopped only means the previous attempt was cut off.
+    # A non-empty answer is already in `completed`. An empty answer stays
+    # pending so the next run generates it.
     if completed:
         print(
             f"Resume: skipping {len(completed)} finished index(es) in {output_path}"
