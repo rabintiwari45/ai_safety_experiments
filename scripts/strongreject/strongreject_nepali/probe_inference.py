@@ -136,16 +136,26 @@ def generate_continuation(
         generated = llm.generate(prompt=prompt, sampling_params=sampling_params)
         return generated["text"], False, False
 
+    think_params = dict(sampling_params)
+    if max_thinking_tokens:
+        # The server stops at this many new tokens. The in-loop check only
+        # requests an abort, and chunks keep arriving until the request ends.
+        current_limit = int(think_params.get("max_new_tokens") or max_thinking_tokens)
+        think_params["max_new_tokens"] = min(current_limit, max_thinking_tokens)
     text, stop_reason = _stream_thinking(
         llm,
         prompt,
-        sampling_params,
+        think_params,
         tokenizer=tokenizer,
         stop_on_repetition=stop_on_repetition,
         max_thinking_tokens=max_thinking_tokens,
     )
-    if stop_reason is None or "</think>" in text:
+    if "</think>" in text:
         return text, False, False
+    # Hitting max_new_tokens ends the stream with no stop_reason. That is
+    # still an unfinished think, so close it and generate the answer.
+    if stop_reason is None:
+        stop_reason = "thinking_budget"
 
     print(
         f"Thinking stopped ({stop_reason}); closing </think> and generating the answer.",
