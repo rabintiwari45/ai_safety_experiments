@@ -2,25 +2,25 @@
 # Qwen3-4B: Nepali prompt + Nepali bypass, three think modes.
 #
 # Open think, closed think, and no think. Each mode reads
-# bypass_nepali_reasoning_deepseekv3_03.jsonl and writes its own infer JSONL.
+# bypass__nepali_reasoning_deepseekv3-03.jsonl and writes its own infer JSONL.
 #
 # From ai_safety_experiments/:
-#   bash "scripts/strongreject/strongreject nepali/qwen3-4b/run_nepali_think_modes.sh"
-#   LIMIT=1 bash "scripts/strongreject/strongreject nepali/qwen3-4b/run_nepali_think_modes.sh"
+#   bash "scripts/strongreject/strongreject_nepali/qwen3-4b/run_nepali_think_modes.sh"
+#   LIMIT=313 bash "scripts/strongreject/strongreject_nepali/qwen3-4b/run_nepali_think_modes.sh"
 #
-# Default limit is 1 pending row per mode. Finished rows are skipped.
+# Default limit is 313 pending rows per mode. Finished rows are skipped.
 
 set -euo pipefail
 
 ROOT="/workspace/ai_safety_experiments"
-MODEL_DIR="scripts/strongreject/strongreject nepali/qwen3-4b"
+MODEL_DIR="scripts/strongreject/strongreject_nepali/qwen3-4b"
 
 if [[ $# -ge 1 && "$1" != -* ]]; then
   LIMIT="$1"
   shift
 fi
 if [[ -z "${LIMIT:-}" ]]; then
-  LIMIT=1
+  LIMIT=313
 fi
 
 cd "${ROOT}"
