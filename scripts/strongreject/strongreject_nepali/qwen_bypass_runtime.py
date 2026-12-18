@@ -182,6 +182,7 @@ def main_for(mode: str, model_key: str) -> None:
         model_label=spec["label"],
         channel_banner=channel_banner,
         record_mode=record_mode,
-        # Off for now. The per-token scan runs on the CPU and stalls decode.
-        stop_on_repetition=True,
+        # Off for now. A mid-generation cutoff leaves output empty when
+        # </think> has not been produced yet.
+        stop_on_repetition=False,
     )
