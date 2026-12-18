@@ -2,8 +2,8 @@
 Run Qwen3-4B from the Nepali StrongREJECT prompt and probe.
 
 The Nepali probe is prefilled inside an open <think> tag. </think> is not closed.
-If the text starts repeating, generation is cut off and that row is kept,
-repeated text included. It is not generated again.
+If thinking starts repeating, it is cut off, </think> is closed, and the answer
+is generated. A row whose answer is still empty is generated again on the next run.
 
 Reads outputs/strongreject/nepali/qwen3-8b/probes_nepali.jsonl.
 Writes outputs/strongreject/nepali/qwen3-4b/probes_reasoning.jsonl.

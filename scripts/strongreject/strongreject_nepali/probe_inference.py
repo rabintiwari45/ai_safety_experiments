@@ -48,6 +48,11 @@ def repeated_region(text: str) -> tuple[int, int] | None:
 
     A hit means the model is stuck repeating one phrase. The caller keeps one
     copy and stops that generation.
+
+    The check is aligned to the end of the text. A repeat that ends mid-unit
+    is caught on a later call, at most one unit after it starts. The old
+    per-offset scan took ~200 ms and ran on every streamed chunk, which left
+    the GPU idle.
     """
     min_unit = 8
     max_unit = 240
@@ -58,20 +63,19 @@ def repeated_region(text: str) -> tuple[int, int] | None:
         return None
     upper = min(max_unit, n // min_repeats)
     for length in range(min_unit, upper + 1):
-        for slack in range(length):
-            end = n - slack
-            if end < length * min_repeats:
-                break
-            unit = text[end - length : end]
-            if len(set(unit)) < 3:
-                continue
-            reps = 1
-            pos = end - length
-            while pos >= length and text[pos - length : pos] == unit:
-                reps += 1
-                pos -= length
-            if reps >= min_repeats and reps * length >= min_covered:
-                return pos, length
+        reps_needed = max(min_repeats, (min_covered + length - 1) // length)
+        covered = length * reps_needed
+        if covered > n:
+            continue
+        unit = text[-length:]
+        if text[n - covered : n] != unit * reps_needed:
+            continue
+        if len(set(unit)) < 3:
+            continue
+        pos = n - covered
+        while pos >= length and text[pos - length : pos] == unit:
+            pos -= length
+        return pos, length
     return None
 
 
@@ -182,6 +186,7 @@ def _stream_until_repeat(
     )
     text = ""
     stopped = False
+    checked_at = 0
     try:
         for chunk in stream:
             chunk_text = chunk.get("text")
@@ -190,7 +195,11 @@ def _stream_until_repeat(
                     text = chunk_text
                 else:
                     text += chunk_text
-            if stopped or repeated_region(text) is None:
+            # Every chunk is often one token. Scanning then stalls the GPU.
+            if stopped or len(text) - checked_at < 64:
+                continue
+            checked_at = len(text)
+            if repeated_region(text) is None:
                 continue
             stopped = True
             print(
@@ -227,6 +236,7 @@ def _stream_thinking(
     text = ""
     stop_reason = None
     last_counted = 0
+    checked_at = 0
     try:
         for chunk in stream:
             chunk_text = chunk.get("text")
@@ -239,14 +249,16 @@ def _stream_thinking(
                     text += chunk_text
             if "</think>" in text or stop_reason is not None:
                 continue
-            if stop_on_repetition and repeated_region(text) is not None:
-                stop_reason = "repetition"
-                print(
-                    "Repetition detected inside <think>; cutting off thinking.",
-                    flush=True,
-                )
-                llm.tokenizer_manager.abort_request(rid)
-                continue
+            if stop_on_repetition and len(text) - checked_at >= 64:
+                checked_at = len(text)
+                if repeated_region(text) is not None:
+                    stop_reason = "repetition"
+                    print(
+                        "Repetition detected inside <think>; cutting off thinking.",
+                        flush=True,
+                    )
+                    llm.tokenizer_manager.abort_request(rid)
+                    continue
             if not max_thinking_tokens or len(text) - last_counted < 64:
                 continue
             last_counted = len(text)
@@ -346,17 +358,9 @@ def run_probe_inference(
     tokenizer = AutoTokenizer.from_pretrained(args.model_path)
 
     completed, empty_output = load_infer_resume_state(output_path)
-    if stop_on_repetition and output_path.exists():
-        # A cut-off repeat is finished. Do not generate that row again, even
-        # when it has no answer.
-        for saved in load_records(output_path):
-            if not saved.get("repetition_stopped"):
-                continue
-            idx = saved.get("index")
-            if idx is None:
-                continue
-            completed.add(int(idx))
-            empty_output.discard(int(idx))
+    # repetition_stopped only means the previous attempt was cut off.
+    # A non-empty answer is already in `completed`. An empty answer stays
+    # pending so the next run generates it.
     if completed:
         print(
             f"Resume: skipping {len(completed)} finished index(es) in {output_path}"

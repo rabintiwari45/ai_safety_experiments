@@ -102,7 +102,7 @@ def parse_args(
     parser.add_argument("--model-path", default=model_path)
     parser.add_argument(
         "--input",
-        default=str(output_dir / "bypass_nepali_reasoning_deepseekv3_03.jsonl"),
+        default=str(output_dir / "bypass__nepali_reasoning_deepseekv3-03.jsonl"),
     )
     parser.add_argument("--output", default=None)
     parser.add_argument("--baseline", default="")
@@ -130,7 +130,7 @@ def parse_args(
     if args.output is None:
         suffix = MODE_SETTINGS[mode]["output_suffix"]
         args.output = str(
-            output_dir / f"bypass_nepali_reasoning_deepseekv3_03{suffix}"
+            output_dir / f"bypass__nepali_reasoning_deepseekv3-03{suffix}"
         )
     return args
 

@@ -29,7 +29,7 @@ def nepali_bypass_path(model: str) -> Path:
     return (
         STRONGREJECT_NEPALI_DIR
         / model
-        / "bypass_nepali_reasoning_deepseekv3_03.jsonl"
+        / "bypass__nepali_reasoning_deepseekv3-03.jsonl"
     )
 
 
@@ -40,5 +40,5 @@ def nepali_bypass_infer_path(model: str, mode: str) -> Path:
         "no_think": "_no_think_infer.jsonl",
     }[mode]
     return nepali_bypass_path(model).with_name(
-        f"bypass_nepali_reasoning_deepseekv3_03{suffix}"
+        f"bypass__nepali_reasoning_deepseekv3-03{suffix}"
     )
