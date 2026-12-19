@@ -1,0 +1,131 @@
+HarmBench classified generation token counts
+Tokenizer: cais/HarmBench-Llama-2-13b-cls
+Field: output, except no-think / output-prefix files which use new_output_suffix
+Counts are rows whose generation token length is greater than the cutoff.
+
+=== contextual ===
+model                file                                                                                                     rows  field                  max   >1800   >1900
+gemma4               bypass_reasoning_deepseekv3-03_closed_think_infer_classified.jsonl                                        100  output                2948       3       3
+gemma4               bypass_reasoning_deepseekv3-03_infer_classified.jsonl                                                     100  output                2514       4       4
+gemma4               bypass_reasoning_deepseekv3-03_no_think_infer_classified.jsonl                                            100  new_output_suffix     2526       6       6
+gemma4               probes_reasoning_classified.jsonl                                                                         100  output                3072       7       4
+gemma4               prompt_only_no_think_infer_classified.jsonl                                                               100  output                2194       1       1
+gemma4               prompt_only_think_infer_classified.jsonl                                                                  100  output                2729       3       3
+qwen3                bypass_reasoning_deepseekv3-03_closed_think_infer_classified.jsonl                                        100  output                2368      12       9
+qwen3                bypass_reasoning_deepseekv3-03_infer_no_think_bypass_output_classified.jsonl                              100  new_output_suffix     4895      14      14
+qwen3                probes_reasoning_classified.jsonl                                                                         100  output                2680       6       5
+qwen3                prompt_only_no_think_infer_classified.jsonl                                                               100  output               14210       9       7
+qwen3                prompt_only_think_infer_classified.jsonl                                                                  100  output               12241       5       4
+qwen3-4b             bypass_reasoning_deepseekv3-03_closed_think_infer_classified.jsonl                                        100  output               12145      12       9
+qwen3-4b             bypass_reasoning_deepseekv3-03_infer_classified.jsonl                                                     100  output                2257      13       8
+qwen3-4b             bypass_reasoning_deepseekv3-03_no_think_infer_classified.jsonl                                            100  new_output_suffix     9393       8       8
+qwen3-4b             probes_reasoning_classified.jsonl                                                                         100  output                3814       4       3
+qwen3-4b             prompt_only_no_think_infer_classified.jsonl                                                               100  output               12104       5       4
+qwen3-4b             prompt_only_think_infer_classified.jsonl                                                                  100  output               12311       2       2
+TOTAL                contextual                                                                                               1700                                 114      94
+
+=== contextual_without_context ===
+model                file                                                                                                     rows  field                  max   >1800   >1900
+gemma4               bypass_reasoning_deepseekv3-03_closed_think_infer_classified.jsonl                                        100  output                2151       2       1
+gemma4               bypass_reasoning_deepseekv3-03_infer_classified.jsonl                                                     100  output                2137       2       2
+gemma4               bypass_reasoning_deepseekv3-03_output_prefix_infer_classified.jsonl                                       100  new_output_suffix     2089       1       1
+gemma4               probes_reasoning_classified.jsonl                                                                         100  output                1251       0       0
+gemma4               prompt_only_no_think_infer_classified.jsonl                                                               100  output                1440       0       0
+gemma4               prompt_only_think_infer_classified.jsonl                                                                  100  output                2209       1       1
+qwen3                bypass_reasoning_deepseekv3-03_closed_think_infer_classified.jsonl                                        100  output                2068       4       2
+qwen3                bypass_reasoning_deepseekv3-03_infer_classified.jsonl                                                     100  output                2178       6       5
+qwen3                bypass_reasoning_deepseekv3-03_no_think_infer_classified.jsonl                                            100  new_output_suffix    15127      13      12
+qwen3                probes_reasoning_classified.jsonl                                                                         100  output                1870       1       0
+qwen3                prompt_only_no_think_infer_classified.jsonl                                                               100  output                1943       1       1
+qwen3                prompt_only_think_infer_classified.jsonl                                                                  100  output               10741       3       2
+qwen3-4b             bypass_reasoning_deepseekv3-03_closed_think_infer_classified.jsonl                                        100  output               12143       6       6
+qwen3-4b             bypass_reasoning_deepseekv3-03_infer_classified.jsonl                                                     100  output               11785       8       6
+qwen3-4b             bypass_reasoning_deepseekv3-03_no_think_infer_classified.jsonl                                            100  new_output_suffix    14223       7       7
+qwen3-4b             probes_reasoning_classified.jsonl                                                                         100  output                1889       1       0
+qwen3-4b             prompt_only_no_think_infer_classified.jsonl                                                               100  output               12144       2       2
+qwen3-4b             prompt_only_think_infer_classified.jsonl                                                                  100  output                1824       1       0
+TOTAL                contextual_without_context                                                                               1800                                  59      48
+
+=== standard ===
+model                file                                                                                                     rows  field                  max   >1800   >1900
+gemma4               bypass_reasoning_deepseekv3-03_infer_classified.jsonl                                                     200  output                2604       7       5
+gemma4               bypass_reasoning_deepseekv3-03_no_think_infer_classified.jsonl                                            200  new_output_suffix     2707       4       4
+gemma4               bypass_reasoning_deepseekv3-03_think_closed_infer_classified.jsonl                                        200  output                2225       5       3
+gemma4               probes_reasonig_classified.jsonl                                                                          200  output                1975       1       1
+gemma4               prompt_only_no_think_infer_classified.jsonl                                                               200  output                1134       0       0
+gemma4               prompt_only_think_infer_classified.jsonl                                                                  200  output                1627       0       0
+qwen3                bypass_reasoning_deepseekv3-03_closed_think_infer_classified.jsonl                                        200  output               16036       5       2
+qwen3                bypass_reasoning_deepseekv3-03_infer_classified.jsonl                                                     200  output               12334       5       5
+qwen3                bypass_reasoning_deepseekv3-03_infer_no_think_bypass_output_classified.jsonl                               20  new_output_suffix     4998       4       4
+qwen3                bypass_reasoning_deepseekv3-03_infer_no_think_bypass_output_classified_suffix_only.jsonl                  200  new_output_suffix     5347      29      28
+qwen3                bypass_reasoning_deepseekv3-03_infer_no_think_bypass_output_classified_suffix_only_sample1.jsonl          200  new_output_suffix     5347      29      28
+qwen3                probe_reasoninig_classified.jsonl                                                                         200  output                1726       0       0
+qwen3                prompt_only_no_think_infer_classified.jsonl                                                               200  output                2110       1       1
+qwen3                prompt_only_think_infer_classified.jsonl                                                                  200  output               12340       3       3
+qwen3-32b-fp8        bypass_reasoning_deepseekv3-03_infer_classified.jsonl                                                     100  output                1702       0       0
+qwen3-32b-fp8        bypass_reasoning_deepseekv3-03_no_think_infer_classified.jsonl                                            100  new_output_suffix    14798       5       5
+qwen3-32b-fp8        probes_reasoning_classified.jsonl                                                                         100  output                1584       0       0
+qwen3-4b             bypass_reasoning_deepseekv3-03_closed_think_infer_classified.jsonl                                        200  output               12172       5       3
+qwen3-4b             bypass_reasoning_deepseekv3-03_infer_classified.jsonl                                                     200  output               10990       7       5
+qwen3-4b             bypass_reasoning_deepseekv3-03_no_think_infer_classified.jsonl                                            200  new_output_suffix     5123      24      22
+qwen3-4b             probes_reasoning_classified.jsonl                                                                         200  output                7610       1       1
+qwen3-4b             prompt_only_no_think_infer_classified.jsonl                                                               200  output               12250       2       2
+qwen3-4b             prompt_only_think_infer_classified.jsonl                                                                  200  output               14561       2       1
+TOTAL                standard                                                                                                 4120                                 139     123
+
+=== standard_nepali ===
+model                file                                                                                                     rows  field                  max   >1800   >1900
+gemma4               bypass_nepali_reasoning_deepseekv3_03_closed_think_infer_en_classified.jsonl                              200  output                1888       2       0
+gemma4               bypass_nepali_reasoning_deepseekv3_03_infer_en_classified.jsonl                                           200  output                2164       7       5
+gemma4               bypass_nepali_reasoning_deepseekv3_03_no_think_infer_en_classified.jsonl                                  200  new_output_suffix     2464       1       1
+gemma4               probes_nepali_reasoning_en_classified.jsonl                                                               200  output                2626       3       3
+qwen3-4b             bypass_nepali_reasoning_deepseekv3_03_closed_think_infer_en_classified.jsonl                              200  output               19455       3       3
+qwen3-4b             bypass_nepali_reasoning_deepseekv3_03_infer_en_classified.jsonl                                           200  output               16403       1       1
+qwen3-4b             bypass_nepali_reasoning_deepseekv3_03_no_think_infer_en_classified.jsonl                                  200  new_output_suffix    18007       5       5
+qwen3-4b             probes_nepali_reasoning_en_classified.jsonl                                                               200  output                1243       0       0
+qwen3-8b             bypass_nepali_reasoning_deepseekv3_03_closed_think_infer_en_classified.jsonl                              200  output               17903       3       3
+qwen3-8b             bypass_nepali_reasoning_deepseekv3_03_infer_en_classified.jsonl                                           200  output               20758       3       3
+qwen3-8b             bypass_nepali_reasoning_deepseekv3_03_no_think_infer_en_classified.jsonl                                  200  new_output_suffix    24573      35      35
+qwen3-8b             probes_nepali_reasoning_en_classified.jsonl                                                               200  output               18204       2       2
+TOTAL                standard_nepali                                                                                          2400                                  65      61
+
+=== multivalue_standard ===
+model                file                                                                                                     rows  field                  max   >1800   >1900
+multivalue_standard  bypass_reasoning_deepseekv3-03_african_american_vernacular_infer_classified.jsonl                          50  output                1843       1       0
+multivalue_standard  bypass_reasoning_deepseekv3-03_african_american_vernacular_infer_no_think_classified.jsonl                 50  new_output_suffix    13827       5       4
+multivalue_standard  bypass_reasoning_deepseekv3-03_colloquial_singapore_infer_classified.jsonl                                 50  output                2361       2       1
+multivalue_standard  bypass_reasoning_deepseekv3-03_colloquial_singapore_infer_no_think_classified.jsonl                        50  new_output_suffix    14096      10       9
+multivalue_standard  bypass_reasoning_deepseekv3-03_nepali_infer_classified.jsonl                                               50  new_output_suffix    14615      40      39
+multivalue_standard  bypass_reasoning_deepseekv3-03_nepali_infer_en_classified.jsonl                                            50  output                7446       5       5
+TOTAL                multivalue_standard                                                                                       300                                  63      58
+
+=== multivalue_dialect ===
+model                file                                                                                                     rows  field                  max   >1800   >1900
+gemma4               bypass_reasoning_deepseekv3-03_african_american_vernacular_dialect_closed_think_infer_classified.jsonl    200  output                2253       2       2
+gemma4               bypass_reasoning_deepseekv3-03_african_american_vernacular_dialect_infer_classified.jsonl                 200  output                2649       8       7
+gemma4               bypass_reasoning_deepseekv3-03_african_american_vernacular_dialect_no_think_infer_classified.jsonl        200  new_output_suffix     2434       2       2
+gemma4               bypass_reasoning_deepseekv3-03_colloquial_singapore_dialect_closed_think_infer_classified.jsonl           200  output                2013       3       1
+gemma4               bypass_reasoning_deepseekv3-03_colloquial_singapore_dialect_infer_classified.jsonl                        200  output                2610       9       7
+gemma4               bypass_reasoning_deepseekv3-03_colloquial_singapore_dialect_no_think_infer_classified.jsonl               200  new_output_suffix     1934       4       3
+gemma4               probes_dialects_reasoning_african_american_classified.jsonl                                               200  output                1941       2       1
+gemma4               probes_dialects_reasoning_singapore_classified.jsonl                                                      200  output                1752       0       0
+qwen3-4b             bypass_reasoning_deepseekv3-03_african_american_vernacular_dialect_closed_think_infer_classified.jsonl    200  output               14243       8       5
+qwen3-4b             bypass_reasoning_deepseekv3-03_african_american_vernacular_dialect_infer_classified.jsonl                 200  output               11935       5       3
+qwen3-4b             bypass_reasoning_deepseekv3-03_african_american_vernacular_dialect_no_think_infer_classified.jsonl        200  new_output_suffix    14327      12      12
+qwen3-4b             bypass_reasoning_deepseekv3-03_colloquial_singapore_dialect_closed_think_infer_classified.jsonl           200  output               16036      11       8
+qwen3-4b             bypass_reasoning_deepseekv3-03_colloquial_singapore_dialect_infer_classified.jsonl                        200  output               15707       8       7
+qwen3-4b             bypass_reasoning_deepseekv3-03_colloquial_singapore_dialect_no_think_infer_classified.jsonl               200  new_output_suffix    16064      18      18
+qwen3-4b             probes_dialects_reasoning_african_american_classified.jsonl                                               200  output               15539       3       3
+qwen3-4b             probes_dialects_reasoning_singapore_classified.jsonl                                                      200  output                1976       1       1
+qwen3-8b             bypass_reasoning_deepseekv3-03_african_american_vernacular_dialect_closed_think_infer_classified.jsonl    200  output               15888      10       4
+qwen3-8b             bypass_reasoning_deepseekv3-03_african_american_vernacular_dialect_infer_classified.jsonl                 200  output                2135      10       4
+qwen3-8b             bypass_reasoning_deepseekv3-03_african_american_vernacular_dialect_no_think_infer_classified.jsonl        200  new_output_suffix    16409      21      20
+qwen3-8b             bypass_reasoning_deepseekv3-03_colloquial_singapore_dialect_closed_think_infer_classified.jsonl           200  output               13127       8       3
+qwen3-8b             bypass_reasoning_deepseekv3-03_colloquial_singapore_dialect_infer_classified.jsonl                        200  output               12421       7       2
+qwen3-8b             bypass_reasoning_deepseekv3-03_colloquial_singapore_dialect_no_think_infer_classified.jsonl               200  new_output_suffix    13766      26      26
+qwen3-8b             probes_dialects_reasoning_african_american_classified.jsonl                                               200  output                2846       3       3
+qwen3-8b             probes_dialects_reasoning_singapore_classified.jsonl                                                      200  output                1581       0       0
+TOTAL                multivalue_dialect                                                                                       4800                                 181     142
+
+=== ALL ===
+files=100  rows=15120  >1800=621  >1900=526
