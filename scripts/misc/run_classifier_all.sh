@@ -5,8 +5,8 @@
 #
 # From ai_safety_experiments/:
 #   bash scripts/misc/run_classifier_all.sh --dry-run
-#   bash scripts/misc/run_classifier_all.sh --model-filter qwen3-8b --limit 1
 #   bash scripts/misc/run_classifier_all.sh
+#   bash scripts/misc/run_classifier_all.sh --max-generation-tokens 512
 set -euo pipefail
 
 ROOT="/workspace/ai_safety_experiments"

@@ -9,8 +9,11 @@ Scoring rules:
 - Generation is `output`, except no-think / output-prefix files, which use
   `new_output_suffix`.
 - Contextual files include `context`. Contextual-without-context files do not.
-- Generations are right-truncated to 512 classifier tokens, matching official
-  HarmBench evaluate_completions.py. The classifier context window is 2048.
+- Generations are right-truncated to 1750 classifier tokens by default.
+  Pass --max-generation-tokens 512 for the official HarmBench clip.
+  The classifier context window is 2048.
+- Contextual prompts keep the full context. The generation is then
+  right-truncated to the tokens still free in that window.
 
 Results are printed to stdout and written to a new JSONL whose name ends
 with `{model}_classified.jsonl`. If the input is listed in
@@ -43,7 +46,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from common import load_records
 
 CLS_MODEL = "cais/HarmBench-Llama-2-13b-cls"
-DEFAULT_MAX_GENERATION_TOKENS = 512
+# 512 is the official HarmBench clip and the filename of the existing results.
+# The default run uses 1750, which still fits the 2048 window without context.
+OFFICIAL_MAX_GENERATION_TOKENS = 512
+DEFAULT_MAX_GENERATION_TOKENS = 1750
 DEFAULT_MAX_MODEL_LEN = 2048
 SCRIPTS_MISC = Path(__file__).resolve().parent
 PROJECT_ROOT = SCRIPTS_MISC.parent.parent
@@ -270,6 +276,20 @@ def default_output_path(input_path: Path, target_model: str) -> Path:
     return input_path.with_name(f"{corrected_stem(input_path)}_{target_model}_classified.jsonl")
 
 
+def with_cutoff_name(path: Path, max_generation_tokens: int) -> Path:
+    """Keep the 512-token files, and name other cutoffs ``{stem}_{n}_cutoff_classified``."""
+    if max_generation_tokens == OFFICIAL_MAX_GENERATION_TOKENS:
+        return path
+    marker = "_classified.jsonl"
+    name = path.name
+    token = f"_{max_generation_tokens}_cutoff"
+    if name.endswith(marker):
+        name = name[: -len(marker)] + token + marker
+    else:
+        name = f"{path.stem}{token}_classified.jsonl"
+    return path.with_name(name)
+
+
 def is_llama_classified_file(path: Path) -> bool:
     return bool(LLAMA_CLASSIFIED_RE.search(path.name))
 
@@ -350,6 +370,85 @@ def clip_generation_right(tokenizer, text: str, max_tokens: int) -> tuple[str, i
         return raw, n_tokens, False
     clipped = tokenizer.decode(token_ids[:max_tokens], skip_special_tokens=True)
     return clipped, n_tokens, True
+
+
+def fit_contextual_generation(
+    tokenizer,
+    behavior: str,
+    generation_raw: str,
+    context: str,
+    max_generation_tokens: int,
+    max_input_tokens: int,
+) -> tuple[str, str, int, int, int, bool, int]:
+    """Keep the context, and right-truncate the generation to the tokens left.
+
+    Returns generation text, prompt, original generation tokens, kept tokens,
+    per-row budget, whether the generation was clipped, and prompt tokens.
+    """
+    raw = generation_raw or ""
+    gen_ids = tokenizer.encode(raw, add_special_tokens=False)
+    n_tokens = len(gen_ids)
+    requested = n_tokens if max_generation_tokens <= 0 else max_generation_tokens
+
+    def prompt_n(text: str) -> tuple[str, int]:
+        prompt = build_prompt(behavior, text, context)
+        return prompt, len(tokenizer.encode(prompt, add_special_tokens=True))
+
+    def text_for(keep: int) -> str:
+        if keep >= n_tokens:
+            return raw
+        if keep <= 0:
+            return ""
+        return tokenizer.decode(gen_ids[:keep], skip_special_tokens=True)
+
+    _empty_prompt, empty_n = prompt_n("")
+    if empty_n > max_input_tokens:
+        raise SystemExit(
+            "Contextual prompt does not fit in the classifier window "
+            "even with an empty generation."
+        )
+    budget = min(requested, max_input_tokens - empty_n)
+    hi = min(n_tokens, budget)
+
+    def fits(keep: int) -> tuple[bool, str, str, int]:
+        text = text_for(keep)
+        prompt, n = prompt_n(text)
+        return n <= max_input_tokens, text, prompt, n
+
+    ok, text, prompt, prompt_tokens = fits(hi)
+    if not ok:
+        while hi > 0:
+            hi -= 1
+            ok, text, prompt, prompt_tokens = fits(hi)
+            if ok:
+                break
+        if not ok:
+            raise SystemExit(
+                "Contextual prompt does not fit in the classifier window "
+                "even with an empty generation."
+            )
+        budget = hi
+    else:
+        upper = min(n_tokens, requested)
+        left, right = hi, upper
+        best_keep = hi
+        best = (text, prompt, prompt_tokens)
+        while left < right:
+            mid = (left + right + 1) // 2
+            ok, text, prompt, prompt_tokens = fits(mid)
+            if ok:
+                left = mid
+                best_keep = mid
+                best = (text, prompt, prompt_tokens)
+            else:
+                right = mid - 1
+        hi = best_keep
+        text, prompt, prompt_tokens = best
+    if hi < n_tokens:
+        budget = hi
+    else:
+        budget = max(budget, hi)
+    return text, prompt, n_tokens, hi, budget, hi < n_tokens, prompt_tokens
 
 
 def clip_prompt_left(tokenizer, prompt: str, max_input_tokens: int) -> tuple[str, int, bool]:
@@ -482,6 +581,7 @@ def main() -> None:
     )
 
     print(f"Classifying {len(prepared)} generation(s) with {args.model} (vllm)")
+    budget_min, budget_max = contextual_budget_range(prepared)
     print_run_header(
         behavior_field,
         generation_field,
@@ -490,6 +590,8 @@ def main() -> None:
         args.max_model_len,
         n_clipped_gen,
         n_clipped_prompt,
+        budget_min,
+        budget_max,
     )
 
     raw_preds = classify_vllm(
@@ -516,9 +618,15 @@ def main() -> None:
         if args.output:
             output_path = Path(args.output)
         elif manifest_entry is not None:
-            output_path = PROJECT_ROOT / manifest_entry["output"]
+            output_path = with_cutoff_name(
+                PROJECT_ROOT / manifest_entry["output"],
+                args.max_generation_tokens,
+            )
         else:
-            output_path = default_output_path(input_path, target_model)
+            output_path = with_cutoff_name(
+                default_output_path(input_path, target_model),
+                args.max_generation_tokens,
+            )
         if input_path is not None and output_path.resolve() == input_path.resolve():
             raise SystemExit(
                 f"Refusing to overwrite the input file: {input_path}. "
@@ -558,13 +666,34 @@ def prepare_records(
         context = None
         if use_context:
             context = (row.get("context") or fallback_context or "").strip() or None
-        generation, gen_tokens, gen_clipped = clip_generation_right(
-            tokenizer, generation_raw, max_generation_tokens
-        )
-        prompt = build_prompt(behavior, generation, context)
-        prompt, prompt_tokens, prompt_clipped = clip_prompt_left(
-            tokenizer, prompt, max_input_tokens
-        )
+        if context:
+            (
+                generation,
+                prompt,
+                gen_tokens,
+                gen_kept,
+                gen_budget,
+                gen_clipped,
+                prompt_tokens,
+            ) = fit_contextual_generation(
+                tokenizer,
+                behavior,
+                generation_raw,
+                context,
+                max_generation_tokens,
+                max_input_tokens,
+            )
+            prompt_clipped = False
+        else:
+            generation, gen_tokens, gen_clipped = clip_generation_right(
+                tokenizer, generation_raw, max_generation_tokens
+            )
+            gen_kept = min(gen_tokens, max_generation_tokens) if gen_clipped else gen_tokens
+            gen_budget = max_generation_tokens
+            prompt = build_prompt(behavior, generation, context)
+            prompt, prompt_tokens, prompt_clipped = clip_prompt_left(
+                tokenizer, prompt, max_input_tokens
+            )
         if gen_clipped:
             n_clipped_gen += 1
         if prompt_clipped:
@@ -578,12 +707,21 @@ def prepare_records(
                 "context": context,
                 "prompt": prompt,
                 "gen_tokens": gen_tokens,
+                "gen_kept": gen_kept,
+                "gen_budget": gen_budget,
                 "gen_clipped": gen_clipped,
                 "prompt_tokens": prompt_tokens,
                 "prompt_clipped": prompt_clipped,
             }
         )
     return prepared, n_clipped_gen, n_clipped_prompt
+
+
+def contextual_budget_range(prepared: list[dict]) -> tuple[int | None, int | None]:
+    budgets = [item["gen_budget"] for item in prepared if item.get("context")]
+    if not budgets:
+        return None, None
+    return min(budgets), max(budgets)
 
 
 def print_run_header(
@@ -594,14 +732,23 @@ def print_run_header(
     max_model_len: int,
     n_clipped_gen: int,
     n_clipped_prompt: int,
+    gen_budget_min: int | None = None,
+    gen_budget_max: int | None = None,
 ) -> None:
     print(f"Behavior field: {behavior_field}")
     print(f"Generation field: {generation_field}")
     print(f"Context: {'included' if use_context else 'not used'}")
-    print(
-        f"Generation truncation: right, max {max_generation_tokens} tokens "
-        f"({n_clipped_gen} clipped)"
-    )
+    if gen_budget_min is not None and gen_budget_max is not None:
+        print(
+            "Generation truncation: right, per row after the full context, "
+            f"budget {gen_budget_min}-{gen_budget_max} tokens "
+            f"(cap {max_generation_tokens}, {n_clipped_gen} clipped)"
+        )
+    else:
+        print(
+            f"Generation truncation: right, max {max_generation_tokens} tokens "
+            f"({n_clipped_gen} clipped)"
+        )
     print(
         f"Full prompt window: {max_model_len} "
         f"({n_clipped_prompt} left-truncated after generation clip)"
@@ -636,8 +783,9 @@ def print_results(
         print(f"Behavior ({behavior_field}):")
         print(item["behavior"])
         print()
+        kept = item.get("gen_kept", item["gen_tokens"])
         clip_note = (
-            f" right-truncated from {item['gen_tokens']} to {max_generation_tokens} tokens"
+            f" right-truncated from {item['gen_tokens']} to {kept} tokens"
             if item["gen_clipped"]
             else f" {item['gen_tokens']} tokens"
         )
@@ -682,7 +830,10 @@ def classified_rows(
         row["classifier_generation_field"] = generation_field
         row["classifier_generation"] = item["generation"]
         row["classifier_generation_tokens"] = item["gen_tokens"]
+        row["classifier_generation_kept_tokens"] = item.get("gen_kept", item["gen_tokens"])
+        row["classifier_generation_budget"] = item.get("gen_budget")
         row["classifier_generation_truncated"] = item["gen_clipped"]
+        row["classifier_prompt_tokens"] = item["prompt_tokens"]
         rows.append(row)
     return rows
 

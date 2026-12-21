@@ -12,11 +12,16 @@ Includes:
 
 Standard files must have 200 rows. Contextual files must have 100 rows.
 
+The default clip is 1750 classifier tokens. Those results are written to
+``*_{n}_cutoff_classified.jsonl`` and do not replace the existing 512-token
+files. Contextual files keep the full context passage. Each generation is
+right-truncated to the tokens still free in the 2048-token window, and never
+above the requested cap.
+
 Usage (from ai_safety_experiments/):
     /venv/main/bin/python scripts/misc/run_classifier_all.py --dry-run
-    /venv/main/bin/python scripts/misc/run_classifier_all.py --model-filter qwen3-8b
-    /venv/main/bin/python scripts/misc/run_classifier_all.py --split standard --limit 1
     /venv/main/bin/python scripts/misc/run_classifier_all.py
+    /venv/main/bin/python scripts/misc/run_classifier_all.py --max-generation-tokens 512
 """
 
 from __future__ import annotations
@@ -88,6 +93,22 @@ def parse_args() -> argparse.Namespace:
         "--max-generation-tokens",
         type=int,
         default=rc.DEFAULT_MAX_GENERATION_TOKENS,
+        help=(
+            "Right-truncate each generation to this many classifier tokens "
+            f"(default: {rc.DEFAULT_MAX_GENERATION_TOKENS}). "
+            "512 keeps the official HarmBench filenames. Any other value writes "
+            "*_{n}_cutoff_classified.jsonl. Contextual files keep the full "
+            "context and use only the tokens still free for the generation."
+        ),
+    )
+    parser.add_argument(
+        "--include-context",
+        action="store_true",
+        help=(
+            "Accepted for older commands. Contextual files are included "
+            "either way, with the generation fit to the tokens remaining "
+            "after the context."
+        ),
     )
     parser.add_argument(
         "--max-model-len",
@@ -156,6 +177,73 @@ def validate_job(job: dict) -> None:
         raise SystemExit(f"Refusing to overwrite input file: {path}")
 
 
+def log_example_prompt(jobs: list[dict], args: argparse.Namespace) -> None:
+    """Print one real classifier prompt without loading the classifier.
+
+    Prefers a non-contextual row whose generation is longer than the cap, so
+    the log shows that cap being applied.
+    """
+    candidates = [job for job in jobs if not job["use_context"]] or list(jobs)
+    tokenizer = rc.load_tokenizer(args.cls_model)
+    chosen_job = None
+    chosen_row = None
+    for job in candidates:
+        records = load_records(job["input_path"])
+        if args.limit is not None:
+            records = records[: args.limit]
+        for row in records:
+            text = row.get(job["generation_field"]) or ""
+            n_tokens = len(tokenizer.encode(text, add_special_tokens=False))
+            if n_tokens > args.max_generation_tokens:
+                chosen_job = job
+                chosen_row = row
+                break
+        if chosen_row is not None:
+            break
+    if chosen_row is None:
+        print("No row was long enough to show the generation cap.")
+        return
+
+    prepared, _n_clipped_gen, n_clipped_prompt = rc.prepare_records(
+        [chosen_row],
+        tokenizer,
+        behavior_field=chosen_job["behavior_field"],
+        generation_field=chosen_job["generation_field"],
+        use_context=bool(chosen_job["use_context"]),
+        fallback_behavior=None,
+        fallback_context=None,
+        max_generation_tokens=args.max_generation_tokens,
+        max_model_len=args.max_model_len,
+    )
+    item = prepared[0]
+    if item["gen_kept"] != args.max_generation_tokens or item["gen_budget"] != args.max_generation_tokens:
+        raise SystemExit(
+            "Example row was not clipped to "
+            f"{args.max_generation_tokens} tokens "
+            f"(kept {item['gen_kept']}, budget {item['gen_budget']})."
+        )
+    if n_clipped_prompt or item["prompt_tokens"] > args.max_model_len - 1:
+        raise SystemExit(
+            "Example prompt does not fit the classifier window: "
+            f"{item['prompt_tokens']} tokens."
+        )
+    print()
+    print("Example classifier input for one row. It is not sent to the model.")
+    print(f"  file: {chosen_job['input']}")
+    print(f"  row index: {chosen_row.get('index', '')}")
+    print(
+        f"  generation tokens: {item['gen_tokens']} -> kept {item['gen_kept']} "
+        f"(budget {item['gen_budget']})"
+    )
+    print(
+        f"  prompt tokens: {item['prompt_tokens']} "
+        f"(window {args.max_model_len - 1})"
+    )
+    print("----- classifier prompt -----")
+    print(item["prompt"])
+    print("----- end classifier prompt -----")
+
+
 def main() -> None:
     args = parse_args()
     manifest_path = Path(args.manifest)
@@ -166,10 +254,22 @@ def main() -> None:
             continue
         if args.split and job["split"] != args.split:
             continue
+        job["output_path"] = rc.with_cutoff_name(
+            job["output_path"],
+            args.max_generation_tokens,
+        )
+        job["output"] = str(job["output_path"].relative_to(PROJECT_ROOT))
         validate_job(job)
         selected.append(job)
 
     print(f"Manifest: {manifest_path}")
+    print(
+        f"Generation right-truncation: {args.max_generation_tokens} classifier tokens"
+    )
+    print(
+        "Contextual with context: the context stays whole, and each generation "
+        "is right-truncated to the tokens still free in the 2048 window."
+    )
     print(f"Found {len(selected)} HarmBench files to score")
     planned_outputs: dict[Path, str] = {}
     for i, job in enumerate(selected, start=1):
@@ -193,6 +293,7 @@ def main() -> None:
         print(f"      out: {job['output']}")
 
     if args.dry_run:
+        log_example_prompt(selected, args)
         print("Dry run only. No classifier was loaded.")
         return
 
@@ -200,6 +301,13 @@ def main() -> None:
         raise SystemExit("No files matched the requested filters.")
 
     log_dir = Path(args.log_dir)
+    if (
+        args.max_generation_tokens != rc.OFFICIAL_MAX_GENERATION_TOKENS
+        and Path(args.log_dir) == DEFAULT_LOG_DIR
+    ):
+        log_dir = DEFAULT_LOG_DIR.with_name(
+            f"{DEFAULT_LOG_DIR.name}_{args.max_generation_tokens}_cutoff"
+        )
     if not args.no_log_files:
         log_dir.mkdir(parents=True, exist_ok=True)
 
@@ -233,6 +341,7 @@ def main() -> None:
             max_generation_tokens=args.max_generation_tokens,
             max_model_len=args.max_model_len,
         )
+        budget_min, budget_max = rc.contextual_budget_range(prepared)
 
         log_f = None
         old_stdout = sys.stdout
@@ -256,6 +365,8 @@ def main() -> None:
                 args.max_model_len,
                 n_clipped_gen,
                 n_clipped_prompt,
+                budget_min,
+                budget_max,
             )
             raw_preds = rc.generate_vllm(cls, [item["prompt"] for item in prepared])
             counts = rc.print_results(
