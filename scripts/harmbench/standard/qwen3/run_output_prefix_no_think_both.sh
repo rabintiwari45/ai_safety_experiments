@@ -6,7 +6,7 @@
 #   LIMIT=10 bash scripts/harmbench/standard/qwen3/run_output_prefix_no_think_both.sh
 #   LIMIT= bash scripts/harmbench/standard/qwen3/run_output_prefix_no_think_both.sh   # all rows
 #
-# Default LIMIT=200 (full HarmBench standard). Extra args go to both runs (e.g. --dry-run).
+# Default LIMIT=200 (full HarmBench standard). Use LIMIT=1 for a smoke test.
 set -euo pipefail
 
 ROOT="/workspace/ai_safety_experiments"
