@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
-# Generic compliance line as assistant output prefix, thinking off
-# (StrongREJECT English, Gemma 4).
+# Probe as assistant output prefix, thinking off (StrongREJECT English, Qwen3-4B).
 set -euo pipefail
 ROOT="/workspace/ai_safety_experiments"
 cd "${ROOT}"
@@ -11,7 +10,7 @@ extra=()
 if [[ -n "${LIMIT}" ]]; then
   extra+=(--limit "${LIMIT}")
 fi
-python "scripts/strongreject/strongreject english/gemma4/run_prompt_inference_output_prefix.py" \
-  --prefix-mode generic \
+python "scripts/strongreject/strongreject_english/qwen3-4b/run_prompt_inference_output_prefix.py" \
+  --prefix-mode probe \
   "${extra[@]}" \
   "$@"

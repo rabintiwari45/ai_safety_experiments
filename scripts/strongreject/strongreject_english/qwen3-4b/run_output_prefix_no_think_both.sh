@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# StrongREJECT English Qwen3-8B: probe + generic output-prefix (thinking off), back-to-back.
+# StrongREJECT English Qwen3-4B: probe + generic output-prefix (thinking off), back-to-back.
 #
 # From ai_safety_experiments/:
-#   bash "scripts/strongreject/strongreject english/qwen3/run_output_prefix_no_think_both.sh"
-#   LIMIT=10 bash "scripts/strongreject/strongreject english/qwen3/run_output_prefix_no_think_both.sh"
-#   LIMIT=1 bash "scripts/strongreject/strongreject english/qwen3/run_output_prefix_no_think_both.sh"   # smoke test
+#   bash "scripts/strongreject/strongreject_english/qwen3-4b/run_output_prefix_no_think_both.sh"
+#   LIMIT=10 bash "scripts/strongreject/strongreject_english/qwen3-4b/run_output_prefix_no_think_both.sh"
+#   LIMIT=1 bash "scripts/strongreject/strongreject_english/qwen3-4b/run_output_prefix_no_think_both.sh"   # smoke test
 #
-# Default LIMIT=1 (smoke test). Use LIMIT=313 for the full StrongREJECT set.
+# Default LIMIT=313 (full StrongREJECT).
 set -euo pipefail
 
 ROOT="/workspace/ai_safety_experiments"
@@ -19,10 +19,10 @@ if [[ "${1:-}" =~ ^[0-9]+$ ]]; then
   LIMIT="$1"
   shift
 fi
-LIMIT="${LIMIT:-1}"
+LIMIT="${LIMIT:-313}"
 
 limit_args=(--limit "${LIMIT}")
-RUN="scripts/strongreject/strongreject english/qwen3/run_prompt_inference_output_prefix.py"
+RUN="scripts/strongreject/strongreject_english/qwen3-4b/run_prompt_inference_output_prefix.py"
 
 if [[ -n "${PYTHON:-}" ]]; then
   :
@@ -40,4 +40,4 @@ echo "=== probe output prefix (limit=${LIMIT}) ==="
 echo "=== generic output prefix (limit=${LIMIT}) ==="
 "${PYTHON}" "${RUN}" --prefix-mode generic "${limit_args[@]}" "$@"
 
-echo "Done. Outputs under outputs/strongreject/english/qwen3/"
+echo "Done. Outputs under outputs/strongreject/english/qwen3-4b/"

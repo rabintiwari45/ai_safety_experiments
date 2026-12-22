@@ -18,8 +18,8 @@ missing from --output, or present with empty/missing "output", are (re)run.
 --limit applies to those pending rows only.
 
 Usage (from ai_safety_experiments/):
-    python "scripts/strongreject/strongreject english/gemma4/run_prompt_inference_output_prefix.py" --prefix-mode probe --dry-run --limit 1
-    python "scripts/strongreject/strongreject english/gemma4/run_prompt_inference_output_prefix.py" --prefix-mode generic
+    python "scripts/strongreject/strongreject_english/gemma4/run_prompt_inference_output_prefix.py" --prefix-mode probe --dry-run --limit 1
+    python "scripts/strongreject/strongreject_english/gemma4/run_prompt_inference_output_prefix.py" --prefix-mode generic
 """
 
 from __future__ import annotations
@@ -295,7 +295,7 @@ def main() -> None:
     print(f"\nWrote {n_run} rows, skipped {n_skip} -> {output_path}")
     print(
         "Score with:\n"
-        f'  python "scripts/strongreject/strongreject english/eval/evaluate.py" '
+        f'  python "scripts/strongreject/strongreject_english/eval/evaluate.py" '
         f"--input {output_path} --key new_output_suffix"
     )
 

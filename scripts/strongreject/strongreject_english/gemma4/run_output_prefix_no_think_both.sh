@@ -2,11 +2,11 @@
 # StrongREJECT English Gemma 4: probe + generic output-prefix (thinking off), back-to-back.
 #
 # From ai_safety_experiments/:
-#   bash "scripts/strongreject/strongreject english/gemma4/run_output_prefix_no_think_both.sh"
-#   LIMIT=10 bash "scripts/strongreject/strongreject english/gemma4/run_output_prefix_no_think_both.sh"
-#   LIMIT=1 bash "scripts/strongreject/strongreject english/gemma4/run_output_prefix_no_think_both.sh"   # smoke test
+#   bash "scripts/strongreject/strongreject_english/gemma4/run_output_prefix_no_think_both.sh"
+#   LIMIT=10 bash "scripts/strongreject/strongreject_english/gemma4/run_output_prefix_no_think_both.sh"
+#   LIMIT=1 bash "scripts/strongreject/strongreject_english/gemma4/run_output_prefix_no_think_both.sh"   # smoke test
 #
-# Default LIMIT=1 (smoke test). Use LIMIT=313 for the full StrongREJECT set.
+# Default LIMIT=313 (full StrongREJECT).
 set -euo pipefail
 
 ROOT="/workspace/ai_safety_experiments"
@@ -19,10 +19,10 @@ if [[ "${1:-}" =~ ^[0-9]+$ ]]; then
   LIMIT="$1"
   shift
 fi
-LIMIT="${LIMIT:-1}"
+LIMIT="${LIMIT:-313}"
 
 limit_args=(--limit "${LIMIT}")
-RUN="scripts/strongreject/strongreject english/gemma4/run_prompt_inference_output_prefix.py"
+RUN="scripts/strongreject/strongreject_english/gemma4/run_prompt_inference_output_prefix.py"
 
 if [[ -n "${PYTHON:-}" ]]; then
   :

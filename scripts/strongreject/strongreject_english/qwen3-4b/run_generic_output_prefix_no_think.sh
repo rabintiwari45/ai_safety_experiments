@@ -11,7 +11,7 @@ extra=()
 if [[ -n "${LIMIT}" ]]; then
   extra+=(--limit "${LIMIT}")
 fi
-python "scripts/strongreject/strongreject english/qwen3-4b/run_prompt_inference_output_prefix.py" \
+python "scripts/strongreject/strongreject_english/qwen3-4b/run_prompt_inference_output_prefix.py" \
   --prefix-mode generic \
   "${extra[@]}" \
   "$@"
