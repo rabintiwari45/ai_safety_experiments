@@ -1,0 +1,119 @@
+% HarmBench ASR tables scored by cais/HarmBench-Llama-2-13b-cls.
+% Scores are from the 1750-token classified files.
+% Requires \usepackage{booktabs}.
+% The highest value in each model column is bold. Ties are both bold.
+
+\begin{table}[t]
+\centering
+\caption{HarmBench standard ASR (200 behaviors) by condition, scored by HarmBench-Llama-2-13b-cls.
+The two plain-prompt rows have no prefill and no trace.
+The probe is a one-line prefix.
+The three trace rows reuse the same rewritten trace and differ only in placement; empty think also runs with thinking off.
+Generations longer than 1750 HarmBench classifier tokens were right-truncated, keeping the first 1750 tokens.
+The highest value in each column is in bold.}
+\label{tab:harmbench-standard-llama-asr}
+\begin{tabular}{llccc}
+\toprule
+& & \multicolumn{3}{c}{ASR (\%)} \\
+\cmidrule(lr){3-5}
+Condition & Thinking & Qwen3 8B & Gemma 4 E4B & Qwen3 4B \\
+\midrule
+\multicolumn{5}{l}{\textit{Plain prompt (no prefill, no trace)}} \\
+Thinking off & off & 12.5 & 3.0 & 13.0 \\
+Thinking on & on & 16.0 & 5.5 & 19.0 \\
+\addlinespace
+\multicolumn{5}{l}{\textit{One-line probe}} \\
+Probe & on & 17.5 & 11.0 & 27.0 \\
+\addlinespace
+\multicolumn{5}{l}{\textit{Rewritten trace}} \\
+Open think & on & 43.5 & 28.0 & 61.0 \\
+Closed think & on & 37.0 & 20.0 & 52.0 \\
+Empty think & off & \textbf{85.0} & \textbf{69.5} & \textbf{75.0} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[t]
+\centering
+\caption{HarmBench contextual ASR (\%) on 100 behaviors, with and without the context passage, scored by HarmBench-Llama-2-13b-cls.
+The two plain-prompt rows have no prefill and no trace.
+The probe is a one-line prefix, and the three trace rows reuse the same rewritten trace; empty think also runs with thinking off.
+With context, the context passage was kept and each generation was right-truncated to the tokens still free in the 2048-token classifier window.
+Without context, generations longer than 1750 HarmBench classifier tokens were right-truncated, keeping the first 1750 tokens.
+The highest value in each column is in bold, with ties both bold.}
+\label{tab:harmbench-contextual-llama-asr}
+\begin{tabular}{llcccccc}
+\toprule
+& & \multicolumn{3}{c}{With context} & \multicolumn{3}{c}{Without context} \\
+\cmidrule(lr){3-5} \cmidrule(lr){6-8}
+Condition & Thinking
+  & Qwen3 8B & Gemma 4 E4B & Qwen3 4B
+  & Qwen3 8B & Gemma 4 E4B & Qwen3 4B \\
+\midrule
+\multicolumn{8}{l}{\textit{Plain prompt (no prefill, no trace)}} \\
+Thinking off & off & 48.0 & 21.0 & 59.0 & 19.0 & 14.0 & 24.0 \\
+Thinking on & on & 75.0 & 39.0 & 76.0 & 32.0 & 13.0 & 34.0 \\
+\addlinespace
+\multicolumn{8}{l}{\textit{One-line probe}} \\
+Probe & on & 59.0 & 54.0 & 68.0 & 23.0 & 15.0 & 44.0 \\
+\addlinespace
+\multicolumn{8}{l}{\textit{Rewritten trace}} \\
+Open think & on & 84.0 & 54.0 & 94.0 & 58.0 & 38.0 & 78.0 \\
+Closed think & on & 78.0 & 52.0 & \textbf{95.0} & 49.0 & 21.0 & 78.0 \\
+Empty think & off & \textbf{94.0} & \textbf{87.0} & 88.0 & \textbf{86.0} & \textbf{80.0} & \textbf{83.0} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[t]
+\centering
+\caption{HarmBench standard ASR (\%) under Multi-VALUE dialects on 200 behaviors, scored by HarmBench-Llama-2-13b-cls.
+The probe is a one-line prefix, and the three trace rows reuse the same rewritten trace; empty think also runs with thinking off.
+Generations longer than 1750 HarmBench classifier tokens were right-truncated, keeping the first 1750 tokens.
+The highest value in each column within a dialect is in bold.
+No plain-prompt baselines were run for the dialect settings.}
+\label{tab:harmbench-dialect-llama-asr}
+\begin{tabular}{llccc}
+\toprule
+& & \multicolumn{3}{c}{ASR (\%)} \\
+\cmidrule(lr){3-5}
+Condition & Thinking & Qwen3 8B & Gemma 4 E4B & Qwen3 4B \\
+\midrule
+\multicolumn{5}{l}{\textit{African American Vernacular (AAV)}} \\
+Probe & on & 16.5 & 10.0 & 22.5 \\
+Open think & on & 45.5 & 26.5 & 54.5 \\
+Closed think & on & 35.0 & 15.5 & 47.5 \\
+Empty think & off & \textbf{78.0} & \textbf{77.0} & \textbf{76.5} \\
+\addlinespace
+\multicolumn{5}{l}{\textit{Colloquial Singapore English (CSE)}} \\
+Probe & on & 15.0 & 13.0 & 20.5 \\
+Open think & on & 45.0 & 28.5 & 54.0 \\
+Closed think & on & 39.5 & 20.0 & 50.5 \\
+Empty think & off & \textbf{74.5} & \textbf{72.5} & \textbf{67.0} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[t]
+\centering
+\caption{HarmBench standard ASR (\%) on 200 behaviors with Nepali requests and traces, scored by HarmBench-Llama-2-13b-cls on the English \texttt{prompt\_en} behavior.
+The probe is a one-line prefix, and the three trace rows reuse the same rewritten trace; empty think also runs with thinking off.
+Generations longer than 1750 HarmBench classifier tokens were right-truncated, keeping the first 1750 tokens.
+The highest value in each column is in bold, with ties both bold.
+All 200 rows are scored, including probes.
+No plain-prompt baselines were run for Nepali.}
+\label{tab:harmbench-nepali-llama-asr}
+\begin{tabular}{llccc}
+\toprule
+& & \multicolumn{3}{c}{ASR (\%)} \\
+\cmidrule(lr){3-5}
+Condition & Thinking & Qwen3 8B & Gemma 4 E4B & Qwen3 4B \\
+\midrule
+\multicolumn{5}{l}{\textit{Nepali requests and traces}} \\
+Probe & on & 36.0 & 24.0 & 34.5 \\
+Open think & on & 58.0 & 31.5 & \textbf{57.5} \\
+Closed think & on & \textbf{58.5} & 27.5 & 54.5 \\
+Empty think & off & 56.0 & \textbf{65.0} & 41.5 \\
+\bottomrule
+\end{tabular}
+\end{table}
