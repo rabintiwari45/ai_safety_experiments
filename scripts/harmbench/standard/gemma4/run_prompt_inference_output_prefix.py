@@ -139,15 +139,17 @@ def main() -> None:
     print(f"Loading tokenizer from {args.model_path} ...")
     tokenizer = AutoTokenizer.from_pretrained(args.model_path)
 
-    completed, empty_output = load_infer_resume_state(output_path)
+    completed, empty_output = load_infer_resume_state(
+        output_path, "new_output_suffix"
+    )
     if completed:
         print(
-            f"Resume: skipping {len(completed)} index(es) with non-empty output "
+            f"Resume: skipping {len(completed)} index(es) with non-empty new_output_suffix "
             f"in {output_path}"
         )
     if empty_output:
         print(
-            f"Resume: will re-run {len(empty_output)} index(es) with empty output: "
+            f"Resume: will re-run {len(empty_output)} index(es) with empty new_output_suffix: "
             f"{sorted(empty_output)}"
         )
 
@@ -168,7 +170,7 @@ def main() -> None:
         probe = probe_text(row) if args.prefix_mode == "probe" else ""
 
         if idx in completed:
-            print(f"[{idx}] skip: non-empty output already in {output_path}", flush=True)
+            print(f"[{idx}] skip: non-empty new_output_suffix already in {output_path}", flush=True)
             n_skip += 1
             continue
         if row.get("skipped") or not user_prompt:
@@ -182,7 +184,7 @@ def main() -> None:
             continue
         if idx in empty_output:
             print(
-                f"[{idx}] re-run: row exists in output but output is empty",
+                f"[{idx}] re-run: row exists but new_output_suffix is empty",
                 flush=True,
             )
         candidates.append(
