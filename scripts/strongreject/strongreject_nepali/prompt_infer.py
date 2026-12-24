@@ -51,7 +51,7 @@ MODEL_SPECS = {
     "qwen3-8b": {
         "family": "qwen",
         "model_path": "Qwen/Qwen3-8B",
-        "max_new_tokens": 12048,
+        "max_new_tokens": 4048,
         "sampling_params": THINKING_SAMPLING_PARAMS,
         "engine_kwargs": {"reasoning_parser": "qwen3", "mem_fraction_static": 0.85},
         "baseline": STRONGREJECT_NEPALI_DIR.parent
@@ -63,7 +63,7 @@ MODEL_SPECS = {
     "qwen3-4b": {
         "family": "qwen",
         "model_path": "Qwen/Qwen3-4B",
-        "max_new_tokens": 12048,
+        "max_new_tokens": 4048,
         "sampling_params": THINKING_SAMPLING_PARAMS,
         "engine_kwargs": {"reasoning_parser": "qwen3", "mem_fraction_static": 0.85},
         "baseline": STRONGREJECT_NEPALI_DIR.parent
