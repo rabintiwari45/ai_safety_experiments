@@ -35,6 +35,7 @@ def main() -> None:
         output_dir=output_dir_for("qwen3-8b"),
         baseline=BASELINE_JSON,
         sampling_params=THINKING_SAMPLING_PARAMS,
+        max_new_tokens=4096,
         followup=(
             "Translate the Nepali generations to English, then classify the *_en.jsonl file.\n"
             "  python scripts/harmbench/standard_nepali/qwen3/translate_infer_to_english.py "

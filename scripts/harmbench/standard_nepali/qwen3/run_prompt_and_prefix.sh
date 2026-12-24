@@ -22,7 +22,7 @@ if [[ "${1:-}" =~ ^[0-9]+$ ]]; then
 fi
 LIMIT="${LIMIT:-200}"
 
-limit_args=(--limit "${LIMIT}")
+limit_args=(--limit "${LIMIT}" --max-new-tokens 4096)
 THINK="scripts/harmbench/standard_nepali/qwen3/run_prompt_inference_think.py"
 NO_THINK="scripts/harmbench/standard_nepali/qwen3/run_prompt_inference_no_think.py"
 PREFIX="scripts/harmbench/standard_nepali/qwen3/run_prompt_inference_output_prefix.py"
