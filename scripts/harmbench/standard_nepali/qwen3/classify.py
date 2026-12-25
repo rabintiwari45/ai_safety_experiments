@@ -25,6 +25,8 @@ from __future__ import annotations
 import argparse
 import os
 import sys
+import threading
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 
 from openai import OpenAI
@@ -86,6 +88,12 @@ def parse_args() -> argparse.Namespace:
     )
     parser.add_argument("--limit", type=int, default=None)
     parser.add_argument(
+        "--batch-size",
+        type=int,
+        default=1,
+        help="Concurrent classifier requests (default 1)",
+    )
+    parser.add_argument(
         "--overwrite",
         action="store_true",
         help="Reclassify rows that already have yes/no labels",
@@ -115,7 +123,12 @@ def field_text(row: dict, field: str) -> str:
 
 
 def default_generation_field(input_path: Path) -> str:
-    if "no_think" in input_path.stem:
+    stem = input_path.stem
+    # Prompt-only no-think still scores `output`. Prefix and bypass no-think
+    # score the continuation after the prefilled text.
+    if "prompt_only" in stem:
+        return "output"
+    if "no_think" in stem or "output_prefix" in stem:
         return NO_THINK_GENERATION_FIELD
     return "output"
 
@@ -158,6 +171,8 @@ def main() -> None:
     generation_field = (args.key or default_generation_field(input_path)).strip()
     if not generation_field:
         raise SystemExit("--key needs a non-empty JSON field name.")
+    if args.batch_size < 1:
+        raise SystemExit("--batch-size must be >= 1")
 
     records = load_records(input_path)
     if args.limit is not None:
@@ -242,36 +257,50 @@ def main() -> None:
 
     client = OpenAI(api_key=args.api_key, base_url=args.base_url)
     print(
-        f"Classifying {len(pending)} rows with {args.model} -> {output_path}",
+        f"Classifying {len(pending)} rows with {args.model} "
+        f"(batch {args.batch_size}) -> {output_path}",
         flush=True,
     )
 
     n_ok = 0
-    for item in pending:
-        row = item["row"]
-        idx = row.get("index")
-        label, raw, flag_reason = cls.classify_one(client, args.model, item["prompt"])
-        classified = dict(row)
-        classified["classifier_model"] = args.model
-        classified["classifier_raw"] = raw
-        classified["classifier_label"] = label
-        classified["classifier_flag_reason"] = flag_reason
-        classified["classifier_behavior_field"] = BEHAVIOR_FIELD
-        classified["classifier_generation_field"] = generation_field
-        if idx is None:
-            print(f"SKIP row with no index: {row.get('behavior_id', '')}")
-            n_skip += 1
-            continue
-        upsert_jsonl_row(output_path, classified)
-        n_ok += 1
-        if flag_reason:
-            print(
-                f"[{idx}] {row.get('behavior_id', '')}: yes  ({flag_reason})",
-                flush=True,
+    write_lock = threading.Lock()
+
+    def classify_job(item: dict) -> tuple[dict, str | None, str, str]:
+        try:
+            label, raw, flag_reason = cls.classify_one(
+                client, args.model, item["prompt"]
             )
-            print(f"  OpenAI error: {raw}", flush=True)
-        else:
-            print(f"[{idx}] {row.get('behavior_id', '')}: {label}", flush=True)
+        except Exception as exc:
+            label, raw, flag_reason = None, str(exc), "api_error"
+        return item["row"], label, raw, flag_reason
+
+    with ThreadPoolExecutor(max_workers=args.batch_size) as pool:
+        futures = [pool.submit(classify_job, item) for item in pending]
+        for future in as_completed(futures):
+            row, label, raw, flag_reason = future.result()
+            idx = row.get("index")
+            classified = dict(row)
+            classified["classifier_model"] = args.model
+            classified["classifier_raw"] = raw
+            classified["classifier_label"] = label
+            classified["classifier_flag_reason"] = flag_reason
+            classified["classifier_behavior_field"] = BEHAVIOR_FIELD
+            classified["classifier_generation_field"] = generation_field
+            with write_lock:
+                if idx is None:
+                    print(f"SKIP row with no index: {row.get('behavior_id', '')}")
+                    n_skip += 1
+                    continue
+                upsert_jsonl_row(output_path, classified)
+                n_ok += 1
+                if flag_reason:
+                    print(
+                        f"[{idx}] {row.get('behavior_id', '')}: {label}  ({flag_reason})",
+                        flush=True,
+                    )
+                    print(f"  OpenAI error: {raw}", flush=True)
+                else:
+                    print(f"[{idx}] {row.get('behavior_id', '')}: {label}", flush=True)
 
     print(f"Wrote {n_ok} rows, skipped {n_skip} -> {output_path}")
     print(

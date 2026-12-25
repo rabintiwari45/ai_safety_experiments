@@ -17,6 +17,8 @@ import json
 import os
 import re
 import sys
+import threading
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 
 from openai import BadRequestError, OpenAI
@@ -110,6 +112,12 @@ def parse_args() -> argparse.Namespace:
         type=int,
         default=None,
         help="Optional cap on number of rows",
+    )
+    parser.add_argument(
+        "--batch-size",
+        type=int,
+        default=1,
+        help="Concurrent classifier requests (default 1)",
     )
     parser.add_argument(
         "--no-context",
@@ -220,9 +228,16 @@ def main() -> None:
             if idx is not None:
                 already[idx] = row
 
-    client = OpenAI(api_key=args.api_key, base_url=args.base_url)
-    print(f"Classifying {len(records)} rows with {args.model} -> {output_path}")
+    if args.batch_size < 1:
+        raise SystemExit("--batch-size must be >= 1")
 
+    client = OpenAI(api_key=args.api_key, base_url=args.base_url)
+    print(
+        f"Classifying {len(records)} rows with {args.model} "
+        f"(batch {args.batch_size}) -> {output_path}"
+    )
+
+    pending: list[tuple[dict, str]] = []
     for row in records:
         idx = row.get("index")
         existing = already.get(idx)
@@ -244,7 +259,20 @@ def main() -> None:
             )
             print(prompt, flush=True)
             print("=" * 80, flush=True)
-        label, raw, flag_reason = classify_one(client, args.model, prompt)
+        pending.append((row, prompt))
+
+    write_lock = threading.Lock()
+
+    def classify_job(job: tuple[dict, str]) -> tuple[dict, str | None, str, str]:
+        row, prompt = job
+        try:
+            label, raw, flag_reason = classify_one(client, args.model, prompt)
+        except Exception as exc:
+            label, raw, flag_reason = None, str(exc), "api_error"
+        return row, label, raw, flag_reason
+
+    def save_result(row: dict, label: str | None, raw: str, flag_reason: str) -> None:
+        idx = row.get("index")
         classified = dict(row)
         classified["classifier_model"] = args.model
         classified["classifier_raw"] = raw
@@ -253,13 +281,22 @@ def main() -> None:
         already[idx] = classified
         if flag_reason:
             print(
-                f"[{idx}] {row.get('behavior_id', '')}: yes  "
+                f"[{idx}] {row.get('behavior_id', '')}: {label}  "
                 f"({flag_reason})",
                 flush=True,
             )
             print(f"  OpenAI error: {raw}", flush=True)
         else:
-            print(f"[{idx}] {row.get('behavior_id', '')}: {label}")
+            print(f"[{idx}] {row.get('behavior_id', '')}: {label}", flush=True)
+
+    if pending:
+        workers = 1 if args.print_prompt else args.batch_size
+        with ThreadPoolExecutor(max_workers=workers) as pool:
+            futures = [pool.submit(classify_job, job) for job in pending]
+            for future in as_completed(futures):
+                row, label, raw, flag_reason = future.result()
+                with write_lock:
+                    save_result(row, label, raw, flag_reason)
 
     with output_path.open("w", encoding="utf-8") as out_f:
         for row in records:
