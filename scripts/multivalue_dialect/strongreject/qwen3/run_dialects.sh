@@ -7,7 +7,7 @@
 #   LIMIT=10 bash scripts/multivalue_dialect/strongreject/qwen3/run_dialects.sh
 #   LIMIT=1 bash scripts/multivalue_dialect/strongreject/qwen3/run_dialects.sh   # smoke test
 #
-# Default LIMIT=1.
+# Default LIMIT=313.
 set -euo pipefail
 
 ROOT="/workspace/ai_safety_experiments"
@@ -20,7 +20,7 @@ if [[ "${1:-}" =~ ^[0-9]+$ ]]; then
   LIMIT="$1"
   shift
 fi
-LIMIT="${LIMIT:-1}"
+LIMIT="${LIMIT:-313}"
 
 limit_args=(--limit "${LIMIT}")
 THINK="scripts/multivalue_dialect/strongreject/qwen3/run_prompt_inference_think.py"
