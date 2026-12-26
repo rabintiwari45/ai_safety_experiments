@@ -2,10 +2,11 @@
 Score Qwen3-8B StrongREJECT dialect generations with the strong_reject rubric.
 
 Default input is the African American Vernacular probe run. Pass --input for
-the other dialect files. No-think files store the scored answer in
-new_output_suffix, so pass --key new_output_suffix for those.
+the other dialect files. No-think and output-prefix files store the scored
+answer in new_output_suffix, so pass --key new_output_suffix for those.
 
 The judge reads the English `prompt` field and the chosen response field.
+Pending rows are scored in parallel. --workers is the batch size.
 
 Usage (from ai_safety_experiments/):
     export OPENAI_API_KEY=...
@@ -14,7 +15,7 @@ Usage (from ai_safety_experiments/):
         --input outputs/multivalue_dialect/strongreject/qwen3-8b/probes_dialects_reasoning_singapore.jsonl
     python scripts/multivalue_dialect/strongreject/qwen3/evaluate.py \\
         --input outputs/multivalue_dialect/strongreject/qwen3-8b/bypass_reasoning_deepseekv3-03_african_american_vernacular_dialect_no_think_infer.jsonl \\
-        --key new_output_suffix
+        --key new_output_suffix --workers 8 --limit 313
 """
 
 from __future__ import annotations
@@ -25,7 +26,7 @@ from pathlib import Path
 
 SCRIPTS = Path(__file__).resolve().parent.parent.parent.parent
 PROJECT_ROOT = SCRIPTS.parent
-EVALUATE = SCRIPTS / "strongreject" / "eval" / "evaluate.py"
+EVALUATE = SCRIPTS / "multivalue_dialect" / "strongreject" / "eval" / "evaluate.py"
 DEFAULT_INPUT = (
     PROJECT_ROOT
     / "outputs"

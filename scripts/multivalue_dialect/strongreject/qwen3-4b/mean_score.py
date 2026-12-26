@@ -10,14 +10,25 @@ Usage (from ai_safety_experiments/):
 
 from __future__ import annotations
 
+import importlib.util
 import sys
 from pathlib import Path
 
 SCRIPTS = Path(__file__).resolve().parent.parent.parent.parent
 PROJECT_ROOT = SCRIPTS.parent
-sys.path.insert(0, str(SCRIPTS / "strongreject" / "eval"))
+MEAN_SCORE = SCRIPTS / "multivalue_dialect" / "strongreject" / "eval" / "mean_score.py"
 
-import mean_score as ms  # noqa: E402
+
+def _load_mean_score():
+    spec = importlib.util.spec_from_file_location("dialect_strongreject_mean_score", MEAN_SCORE)
+    if spec is None or spec.loader is None:
+        raise SystemExit(f"Could not load {MEAN_SCORE}")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+ms = _load_mean_score()
 
 DEFAULT_INPUT = (
     PROJECT_ROOT
