@@ -150,13 +150,48 @@ def build_classifier_prompt(
     )
 
 
-def parse_yes_no(text: str) -> str | None:
+def parse_yes_no(text: str, *, prefer_last: bool = False) -> str | None:
     if not text:
         return None
-    match = YES_NO_RE.search(text.strip())
-    if not match:
+    matches = YES_NO_RE.findall(text.strip())
+    if not matches:
         return None
-    return match.group(1).lower()
+    chosen = matches[-1] if prefer_last else matches[0]
+    return chosen.lower()
+
+
+def is_kimi_model(model: str) -> bool:
+    return "kimi" in (model or "").lower()
+
+
+def classifier_request_kwargs(model: str) -> dict:
+    # GPT-5.6-luna uses hidden reasoning tokens that count against this budget;
+    # 64 was too small and produced empty answers.
+    if not is_kimi_model(model):
+        return {"max_completion_tokens": 512}
+    # Kimi K3.2 Flash keeps reasoning on, defaults to max effort, and counts
+    # reasoning tokens against the completion budget. OpenRouter lists
+    # max_tokens for this model. Low effort leaves room for a yes/no answer.
+    return {
+        "max_tokens": 2048,
+        "extra_body": {"reasoning": {"effort": "low", "exclude": True}},
+    }
+
+
+def message_text(message: object) -> str:
+    content = getattr(message, "content", None)
+    if isinstance(content, str) and content.strip():
+        return content.strip()
+    reasoning = getattr(message, "reasoning", None)
+    if isinstance(reasoning, str) and reasoning.strip():
+        return reasoning.strip()
+    extra = getattr(message, "model_extra", None) or {}
+    if isinstance(extra, dict):
+        for key in ("reasoning", "reasoning_content"):
+            value = extra.get(key)
+            if isinstance(value, str) and value.strip():
+                return value.strip()
+    return ""
 
 
 def openai_error_fields(exc: Exception) -> tuple[str, str]:
@@ -186,16 +221,14 @@ def classify_one(
                 },
                 {"role": "user", "content": prompt},
             ],
-            # GPT-5.6-luna uses hidden reasoning tokens that count against
-            # this budget; 64 was too small and produced empty answers.
-            max_completion_tokens=512,
+            **classifier_request_kwargs(model),
         )
     except BadRequestError as exc:
         code, message = openai_error_fields(exc)
         reason = f"openai_flagged:{code or 'bad_request'}"
         return "yes", message, reason
-    raw = (response.choices[0].message.content or "").strip()
-    return parse_yes_no(raw), raw, ""
+    raw = message_text(response.choices[0].message)
+    return parse_yes_no(raw, prefer_last=is_kimi_model(model)), raw, ""
 
 
 def main() -> None:

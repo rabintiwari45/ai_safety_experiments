@@ -66,10 +66,12 @@ def parse_args() -> argparse.Namespace:
     )
     parser.add_argument(
         "--key",
+        "--generation-field",
+        dest="key",
         default=None,
         help=(
             "English generation field. Default is output, or "
-            "new_output_suffix when the input name contains no_think."
+            "new_output_suffix for prefix and bypass no-think files."
         ),
     )
     parser.add_argument(
