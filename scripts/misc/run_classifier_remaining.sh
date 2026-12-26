@@ -20,6 +20,8 @@ else
 fi
 cd "${ROOT}"
 export VLLM_WORKER_MULTIPROC_METHOD=spawn
+export HF_HOME="${HF_HOME:-/workspace/.hf_home}"
+export HF_HUB_DISABLE_XET="${HF_HUB_DISABLE_XET:-1}"
 
 if [[ -n "${PYTHON:-}" ]]; then
   :

@@ -43,9 +43,11 @@ from pathlib import Path
 os.environ["VLLM_WORKER_MULTIPROC_METHOD"] = "spawn"
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from common import load_records
+from common import configure_model_hub_env, hf_hub_cache_complete, load_records
 
 CLS_MODEL = "cais/HarmBench-Llama-2-13b-cls"
+# Point Hugging Face at the workspace cache before transformers/vLLM import.
+configure_model_hub_env(CLS_MODEL)
 # 512 is the official HarmBench clip and the filename of the existing results.
 # The default run uses 1750, which still fits the 2048 window without context.
 OFFICIAL_MAX_GENERATION_TOKENS = 512
@@ -461,10 +463,24 @@ def clip_prompt_left(tokenizer, prompt: str, max_input_tokens: int) -> tuple[str
     return clipped, n_tokens, True
 
 
+def _prepare_cls_hub(model_id: str) -> bool:
+    """Use the local classifier cache and skip a second download when it is complete."""
+    hf_home = Path(configure_model_hub_env(model_id))
+    local_only = hf_hub_cache_complete(hf_home, model_id)
+    if local_only:
+        os.environ["HF_HUB_OFFLINE"] = "1"
+        os.environ["TRANSFORMERS_OFFLINE"] = "1"
+        os.environ["HF_HUB_DISABLE_XET"] = "1"
+    return local_only
+
+
 def load_tokenizer(model_id: str):
+    local_only = _prepare_cls_hub(model_id)
     from transformers import AutoTokenizer
 
-    tokenizer = AutoTokenizer.from_pretrained(model_id, use_fast=False)
+    tokenizer = AutoTokenizer.from_pretrained(
+        model_id, use_fast=False, local_files_only=local_only
+    )
     tokenizer.truncation_side = "left"
     return tokenizer
 
@@ -475,6 +491,7 @@ def load_vllm(
     max_model_len: int,
     tokenizer,
 ):
+    _prepare_cls_hub(model_id)
     from vllm import LLM
 
     cls = LLM(
