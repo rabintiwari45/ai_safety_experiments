@@ -4,8 +4,9 @@
 modified. --field chooses the Nepali text to translate. Nepali is kept on
 `{field}_ne`. English replaces that field in the new file.
 
-Open think, closed think, and probes_nepali_reasoning use `output`.
-The no-think file uses `new_output_suffix`.
+The model scripts translate only files that do not yet have an English JSONL.
+Both prompt-only files use `output`. Probe prefix and generic prefix use
+`new_output_suffix`.
 
 Repeated loops are stripped before the API call. The saved `*_ne` field is
 still the original text.
@@ -123,8 +124,8 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--max-completion-tokens",
         type=int,
-        default=16384,
-        help="Completion budget per field (default 16384)",
+        default=4096,
+        help="Completion budget per field (default 4096)",
     )
     return parser.parse_args()
 

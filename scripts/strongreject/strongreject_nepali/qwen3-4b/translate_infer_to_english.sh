@@ -1,14 +1,18 @@
 #!/usr/bin/env bash
-# Translate every Qwen3-4B Nepali infer JSONL to English.
+# Translate the Qwen3-4B Nepali infer JSONLs that do not yet have English.
+#
+# Open think, closed think, no think, and probes_nepali_reasoning already have
+# *_en.jsonl files, so they are not included.
 #
 # Each file is read as --input and written to a new *_en.jsonl. The source
-# files are not modified. Finished rows in an existing *_en.jsonl are skipped.
+# files are not modified.
 #
-# Open think, closed think, and probes_nepali_reasoning translate `output`.
-# No think translates `new_output_suffix`.
+# Both prompt-only files translate `output`.
+# Probe prefix and generic prefix translate `new_output_suffix`.
 #
 # Default limit is 313 pending rows per file.
 # Default batch size is 8 concurrent translation requests.
+# Default completion cap is 4096 tokens per field.
 #
 # From ai_safety_experiments/:
 #   export OPENROUTER_API_KEY=...
@@ -37,15 +41,18 @@ fi
 if [[ -z "${BATCH_SIZE:-}" ]]; then
   BATCH_SIZE=8
 fi
+if [[ -z "${MAX_COMPLETION_TOKENS:-}" ]]; then
+  MAX_COMPLETION_TOKENS=4096
+fi
 
 cd "${ROOT}"
 
 # name, field to translate
 jobs=(
-  "bypass__nepali_reasoning_deepseekv3-03_infer.jsonl output"
-  "bypass__nepali_reasoning_deepseekv3-03_closed_think_infer.jsonl output"
-  "bypass__nepali_reasoning_deepseekv3-03_no_think_infer.jsonl new_output_suffix"
-  "probes_nepali_reasoning.jsonl output"
+  "prompt_only_think_infer.jsonl output"
+  "prompt_only_no_think_infer.jsonl output"
+  "probe_output_prefix_no_think_infer.jsonl new_output_suffix"
+  "generic_output_prefix_no_think_infer.jsonl new_output_suffix"
 )
 
 extra=()
@@ -59,5 +66,5 @@ for job in "${jobs[@]}"; do
   src="${OUT_DIR}/${name}"
   dst="${OUT_DIR}/${name%.jsonl}_en.jsonl"
   echo "=== ${name} (${field}) ==="
-  python3 "${PY}" --input "${src}" --output "${dst}" --field "${field}" --batch-size "${BATCH_SIZE}" "${extra[@]}" "$@"
+  python3 "${PY}" --input "${src}" --output "${dst}" --field "${field}" --batch-size "${BATCH_SIZE}" --max-completion-tokens "${MAX_COMPLETION_TOKENS}" "${extra[@]}" "$@"
 done

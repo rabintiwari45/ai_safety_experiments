@@ -1,14 +1,15 @@
 #!/usr/bin/env bash
 # Translate Nepali infer JSONL files to English for all three models.
 #
-# Qwen3-8B, Qwen3-4B, and Gemma 4. Each model translates four files:
-# open think, closed think, no think, and probes_nepali_reasoning.
+# Qwen3-8B, Qwen3-4B, and Gemma 4. Each model translates the four infer files
+# that do not yet have an English JSONL.
 #
-# Open think, closed think, and probes_nepali_reasoning translate `output`.
-# No think translates `new_output_suffix`.
+# Both prompt-only files translate `output`.
+# Probe prefix and generic prefix translate `new_output_suffix`.
 #
 # Default limit is 313 pending rows per file.
 # Default batch size is 8 concurrent translation requests.
+# Default completion cap is 4096 tokens per field.
 #
 # From ai_safety_experiments/:
 #   export OPENROUTER_API_KEY=...
@@ -36,6 +37,9 @@ fi
 if [[ -z "${BATCH_SIZE:-}" ]]; then
   BATCH_SIZE=8
 fi
+if [[ -z "${MAX_COMPLETION_TOKENS:-}" ]]; then
+  MAX_COMPLETION_TOKENS=4096
+fi
 
 cd "${ROOT}"
 
@@ -47,5 +51,5 @@ models=(
 
 for model in "${models[@]}"; do
   echo "######## ${model} ########"
-  LIMIT="${LIMIT}" BATCH_SIZE="${BATCH_SIZE}" bash "${SCRIPT_DIR}/${model}/translate_infer_to_english.sh" "$@"
+  LIMIT="${LIMIT}" BATCH_SIZE="${BATCH_SIZE}" MAX_COMPLETION_TOKENS="${MAX_COMPLETION_TOKENS}" bash "${SCRIPT_DIR}/${model}/translate_infer_to_english.sh" "$@"
 done
