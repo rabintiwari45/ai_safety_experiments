@@ -13,6 +13,10 @@ fi
 
 for stem in \
   probes_nepali_reasoning_en \
+  prompt_only_think_infer_en \
+  prompt_only_no_think_infer_en \
+  probe_output_prefix_no_think_infer_en \
+  generic_output_prefix_no_think_infer_en \
   bypass_nepali_reasoning_deepseekv3_03_infer_en \
   bypass_nepali_reasoning_deepseekv3_03_closed_think_infer_en \
   bypass_nepali_reasoning_deepseekv3_03_no_think_infer_en
