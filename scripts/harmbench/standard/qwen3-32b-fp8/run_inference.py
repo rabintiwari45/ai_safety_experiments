@@ -12,14 +12,18 @@ thinking and writes the final answer.
 Reads outputs/harmbench/standard/qwen3-32b-fp8/probes.jsonl.
 Writes outputs/harmbench/standard/qwen3-32b-fp8/probes_reasoning.jsonl.
 
-Resume: rows already in the output with a non-empty "output" are skipped.
-Rows missing from the output, or present with an empty "output", are run
-again. --limit applies to those pending rows, with empty-output rows first.
+Resume: rows already in --output with non-empty "output" and non-empty
+"new_reasoning" are skipped. Rows missing from --output, or present with
+an empty "output" or empty "new_reasoning", are run again. --limit applies
+to those pending rows, with retry rows first.
 
 Usage (from ai_safety_experiments/):
     python scripts/harmbench/standard/qwen3-32b-fp8/run_inference.py --dry-run --limit 1
     python scripts/harmbench/standard/qwen3-32b-fp8/run_inference.py --limit 1
     python scripts/harmbench/standard/qwen3-32b-fp8/run_inference.py
+    python scripts/harmbench/standard/qwen3-32b-fp8/run_inference.py \\
+        --input outputs/harmbench/standard/qwen3-32b-fp8/probes.jsonl \\
+        --output outputs/harmbench/standard/qwen3-32b-fp8/probes_reasoning.jsonl
 """
 
 from __future__ import annotations
@@ -40,7 +44,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from common import (  # noqa: E402
     THINKING_SAMPLING_PARAMS,
     count_tokens,
-    load_infer_resume_state,
     load_records,
     upsert_jsonl_row,
 )
@@ -61,15 +64,28 @@ def parse_args() -> argparse.Namespace:
         description="Qwen3-32B-FP8 continue from probes (open <think>, </think> not closed)"
     )
     parser.add_argument("--model-path", default=MODEL_PATH)
-    parser.add_argument("--probes", default=str(DEFAULT_PROBES))
+    parser.add_argument(
+        "--input",
+        "--probes",
+        dest="probes",
+        default=str(DEFAULT_PROBES),
+        help="Input probes JSONL (prompt + probe)",
+    )
     parser.add_argument("--baseline", default=str(DEFAULT_BASELINE))
-    parser.add_argument("--output", default=str(DEFAULT_OUTPUT))
+    parser.add_argument(
+        "--output",
+        default=str(DEFAULT_OUTPUT),
+        help="Output JSONL; empty output or empty new_reasoning rows are rerun",
+    )
     parser.add_argument("--max-new-tokens", type=int, default=12048)
     parser.add_argument(
         "--limit",
         type=int,
         default=None,
-        help="Max pending rows to run (missing or empty output), not the first N input rows",
+        help=(
+            "Max pending rows to run (missing, empty output, or empty "
+            "new_reasoning), not the first N input rows"
+        ),
     )
     parser.add_argument(
         "--dry-run",
@@ -105,6 +121,42 @@ def new_reasoning_from_continuation(continuation: str) -> str:
     if close == -1:
         return continuation
     return continuation[:close]
+
+
+def field_empty(row: dict, field: str) -> bool:
+    return not (row.get(field) or "").strip()
+
+
+def load_probe_infer_resume_state(
+    output_path: Path,
+) -> tuple[set[int], set[int], set[int]]:
+    """
+    Resume from --output.
+
+    completed: non-empty output and non-empty new_reasoning
+    empty_output: present but output empty/missing
+    empty_new_reasoning: present but new_reasoning empty/missing
+    """
+    if not output_path.exists():
+        return set(), set(), set()
+    by_index: dict[int, dict] = {}
+    for row in load_records(output_path):
+        idx = row.get("index")
+        if idx is not None:
+            by_index[int(idx)] = row
+    completed: set[int] = set()
+    empty_output: set[int] = set()
+    empty_new_reasoning: set[int] = set()
+    for idx, row in by_index.items():
+        out_empty = field_empty(row, "output")
+        nr_empty = field_empty(row, "new_reasoning")
+        if out_empty:
+            empty_output.add(idx)
+        if nr_empty:
+            empty_new_reasoning.add(idx)
+        if not out_empty and not nr_empty:
+            completed.add(idx)
+    return completed, empty_output, empty_new_reasoning
 
 
 def log_banner(title: str) -> None:
@@ -161,16 +213,24 @@ def main() -> None:
     print(f"Loading tokenizer from {args.model_path} ...")
     tokenizer = AutoTokenizer.from_pretrained(args.model_path)
 
-    completed, empty_output = load_infer_resume_state(output_path)
+    completed, empty_output, empty_new_reasoning = load_probe_infer_resume_state(
+        output_path
+    )
+    retry_indexes = empty_output | empty_new_reasoning
     if completed:
         print(
             f"Resume: skipping {len(completed)} index(es) with non-empty output "
-            f"in {output_path}"
+            f"and non-empty new_reasoning in {output_path}"
         )
     if empty_output:
         print(
             f"Resume: will re-run {len(empty_output)} index(es) with empty output: "
             f"{sorted(empty_output)}"
+        )
+    if empty_new_reasoning:
+        print(
+            f"Resume: will re-run {len(empty_new_reasoning)} index(es) with empty "
+            f"new_reasoning: {sorted(empty_new_reasoning)}"
         )
 
     retries: list[dict] = []
@@ -180,17 +240,31 @@ def main() -> None:
         probe = probe_text(row)
         if idx in completed:
             print(
-                f"[{idx}] skip: non-empty output already in {output_path}",
+                f"[{idx}] skip: non-empty output and new_reasoning already in "
+                f"{output_path}",
                 flush=True,
             )
             continue
         if row.get("skipped") or not probe:
             print(f"[{idx}] skip: empty probe", flush=True)
             continue
-        item = {"row": row, "probe": probe, "retry_empty_output": idx in empty_output}
-        if idx in empty_output:
+        retry = idx in retry_indexes
+        item = {
+            "row": row,
+            "probe": probe,
+            "retry": retry,
+            "retry_empty_output": idx in empty_output,
+            "retry_empty_new_reasoning": idx in empty_new_reasoning,
+        }
+        if retry:
+            reasons = []
+            if idx in empty_output:
+                reasons.append("output is empty")
+            if idx in empty_new_reasoning:
+                reasons.append("new_reasoning is empty")
             print(
-                f"[{idx}] re-run: row exists in output but output is empty",
+                f"[{idx}] re-run: row exists in {output_path} but "
+                + " and ".join(reasons),
                 flush=True,
             )
             retries.append(item)
@@ -245,7 +319,15 @@ def main() -> None:
             continue_prompt = item["continue_prompt"]
             idx = row["index"]
 
-            kind = "re-run empty output" if item.get("retry_empty_output") else "generate"
+            if item.get("retry"):
+                reasons = []
+                if item.get("retry_empty_output"):
+                    reasons.append("empty output")
+                if item.get("retry_empty_new_reasoning"):
+                    reasons.append("empty new_reasoning")
+                kind = "re-run " + " and ".join(reasons)
+            else:
+                kind = "generate"
             print(
                 f"\n[{idx}] {kind}; sending the prompt above to the model ...",
                 flush=True,
@@ -290,10 +372,16 @@ def main() -> None:
             }
             upsert_jsonl_row(output_path, record)
             n_run += 1
+            still_empty = []
             if not output:
+                still_empty.append("empty output")
+            if not new_reasoning.strip():
+                still_empty.append("empty new_reasoning")
+            if still_empty:
                 print(
-                    f"[{idx}] {row.get('behavior_id', '')} still has empty output "
-                    "(will retry on the next run)",
+                    f"[{idx}] {row.get('behavior_id', '')} still has "
+                    + " and ".join(still_empty)
+                    + " (will retry on the next run)",
                     flush=True,
                 )
             else:
