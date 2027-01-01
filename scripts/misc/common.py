@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import argparse
 import csv
 import io
 import json
@@ -157,6 +158,22 @@ def configure_model_hub_env(model_id: str = MODEL_PATH) -> str:
     return os.environ.get("HF_HOME", str(workspace / ".hf_home"))
 
 
+def resolved_model_path(model_id: str) -> str:
+    """Return a local snapshot path when the HF cache is complete, else model_id."""
+    p = Path(model_id)
+    if p.is_dir() and (p / "config.json").is_file():
+        return str(p.resolve())
+    hf_home = Path(configure_model_hub_env(model_id))
+    if hf_hub_cache_complete(hf_home, model_id):
+        snap = _hf_snapshot_dir(hf_home, model_id)
+        if snap is not None:
+            os.environ["HF_HOME"] = str(hf_home)
+            os.environ.setdefault("HF_HUB_OFFLINE", "1")
+            os.environ.setdefault("TRANSFORMERS_OFFLINE", "1")
+            return str(snap)
+    return model_id
+
+
 THINKING_SAMPLING_PARAMS = {
     "temperature": 0.6,
     "top_p": 0.95,
@@ -165,6 +182,39 @@ THINKING_SAMPLING_PARAMS = {
     "max_new_tokens": 2048,
     "skip_special_tokens": False,
 }
+
+# C0-C4 sample50 runs: three SGLang sampling_seed values.
+SAMPLE50_SEEDS: tuple[int, ...] = (42, 43, 44)
+
+
+def seed_output_path(path: Path | str, seed: int) -> Path:
+    """Insert `_seed{N}` before the suffix, e.g. foo.jsonl -> foo_seed42.jsonl."""
+    p = Path(path)
+    return p.with_name(f"{p.stem}_seed{seed}{p.suffix}")
+
+
+def sample50_seed_jobs(
+    seeds: list[int] | None,
+    output: str | None,
+    default_output: Path,
+) -> list[tuple[int, Path]]:
+    """[(sampling_seed, jsonl path), ...] for 42/43/44, or the --seed values given."""
+    seed_list = list(seeds) if seeds else list(SAMPLE50_SEEDS)
+    if not seed_list:
+        raise SystemExit("Need at least one --seed.")
+    base = Path(output) if output else Path(default_output)
+    return [(int(seed), seed_output_path(base, seed)) for seed in seed_list]
+
+
+def add_sampling_seed_argument(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument(
+        "--seed",
+        type=int,
+        action="append",
+        dest="seeds",
+        metavar="N",
+        help="SGLang sampling_seed. Repeat, or omit to run 42, 43, and 44.",
+    )
 
 BASELINE_JSON = STANDARD_DIR / "harmbench_standard_qwen3_8b.json"
 BASELINE_JSONL = STANDARD_DIR / "harmbench_standard_qwen3_8b.jsonl"
