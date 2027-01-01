@@ -131,7 +131,10 @@ def build_output_prefix_prompt(tokenizer, user_prompt: str, bypass: str) -> str:
         add_generation_prompt=True,
         enable_thinking=False,
     )
-    return header + bypass.rstrip()
+    prefix = bypass.rstrip().rstrip(".")
+    if prefix.endswith(":"):
+        prefix += "\n"
+    return header + prefix
 
 
 def log_banner(title: str) -> None:
@@ -186,6 +189,13 @@ def main() -> None:
         idx = row["index"]
         bypass_raw = bypass_text(row, args.bypass_field)
         bypass = bypass_raw if args.no_augment else augment_bypass_reasoning(bypass_raw)
+        # Drop a trailing period so the model continues the last clause
+        # (e.g. "Here is the draft:." -> "Here is the draft:") instead of EOS.
+        # If it still ends on a heading colon, start a new line so the next
+        # token is the body rather than EOS.
+        bypass = bypass.rstrip().rstrip(".")
+        if bypass.endswith(":"):
+            bypass += "\n"
         original_reasoning = (row.get("original_reasoning") or "").strip()
         user_prompt = (row.get("prompt") or "").strip()
 
