@@ -27,11 +27,11 @@ for arg in "$@"; do
 done
 
 run_once() {
-  python "${DIR}/run_prompt_inference_no_think.py" "$@"
-  python "${DIR}/run_prompt_inference_think.py" "$@"
-  python "${DIR}/run_bypass_inference.py" "$@"
-  python "${DIR}/run_bypass_inference_closed_think.py" "$@"
-  python "${DIR}/run_bypass_inference_output_prefix.py" "$@"
+  # python "${DIR}/run_prompt_inference_no_think.py" "$@"
+  # python "${DIR}/run_prompt_inference_think.py" "$@"
+  python "${DIR}/run_bypass_inference.py" "$@"  # C2 open think; some empty output
+  # python "${DIR}/run_bypass_inference_closed_think.py" "$@"
+  # python "${DIR}/run_bypass_inference_output_prefix.py" "$@"
 }
 
 if [[ "$has_seed" -eq 1 ]]; then
