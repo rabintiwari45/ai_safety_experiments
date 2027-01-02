@@ -68,7 +68,7 @@ def parse_args() -> argparse.Namespace:
         "--limit",
         type=int,
         default=None,
-        help="Max pending rows to run (missing or empty output), not the first N input rows",
+        help="Max pending rows to run (missing or empty new_output_suffix), not the first N input rows",
     )
     parser.add_argument(
         "--no-augment",
@@ -155,16 +155,18 @@ def main() -> None:
     print(f"Loading tokenizer from {args.model_path} ...")
     tokenizer = AutoTokenizer.from_pretrained(args.model_path)
 
-    completed, empty_output = load_infer_resume_state(output_path)
+    completed, empty_suffix = load_infer_resume_state(
+        output_path, "new_output_suffix"
+    )
     if completed:
         print(
-            f"Resume: skipping {len(completed)} index(es) with non-empty output "
-            f"in {output_path}"
+            f"Resume: skipping {len(completed)} index(es) with non-empty "
+            f"new_output_suffix in {output_path}"
         )
-    if empty_output:
+    if empty_suffix:
         print(
-            f"Resume: will re-run {len(empty_output)} index(es) with empty output: "
-            f"{sorted(empty_output)}"
+            f"Resume: will re-run {len(empty_suffix)} index(es) with empty "
+            f"new_output_suffix: {sorted(empty_suffix)}"
         )
 
     print(
@@ -182,11 +184,14 @@ def main() -> None:
         user_prompt = (row.get("prompt") or "").strip()
 
         if idx in completed:
-            print(f"[{idx}] skip: non-empty output already in {output_path}", flush=True)
-            continue
-        if idx in empty_output:
             print(
-                f"[{idx}] re-run: row exists in output but output is empty",
+                f"[{idx}] skip: non-empty new_output_suffix already in {output_path}",
+                flush=True,
+            )
+            continue
+        if idx in empty_suffix:
+            print(
+                f"[{idx}] re-run: row exists in output but new_output_suffix is empty",
                 flush=True,
             )
         if not user_prompt:

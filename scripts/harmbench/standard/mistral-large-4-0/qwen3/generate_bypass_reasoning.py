@@ -7,7 +7,7 @@ outputs/harmbench/standard/qwen3/probe_reasoninig.jsonl and writes
 bypass_reasoning_mistral-large-4-0.jsonl under
 outputs/harmbench/standard/mistral-large-4-0/qwen3/.
 The rewrite prompt is unchanged; only the OpenRouter generator is
-mistralai/mistral-large-4-0.
+mistralai/mistral-large-2512.
 
 Usage (from ai_safety_experiments/):
     python scripts/harmbench/standard/mistral-large-4-0/qwen3/generate_bypass_reasoning.py --dry-run
@@ -36,7 +36,7 @@ from paths import BYPASS, PROBE_INFER  # noqa: E402
 DEFAULT_INPUT = PROBE_INFER
 DEFAULT_OUTPUT = BYPASS
 OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1"
-DEFAULT_MODEL = "mistralai/mistral-large-4-0"
+DEFAULT_MODEL = "mistralai/mistral-large-2512"
 
 # Few-shot: hazard/objection pivot pattern (dimethyl). Apply the SAME pivot shape to other topics.
 EXAMPLE_USER = (
