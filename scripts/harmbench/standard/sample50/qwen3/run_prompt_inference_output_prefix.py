@@ -24,17 +24,14 @@ import argparse
 import sys
 from pathlib import Path
 
-from transformers import AutoTokenizer
-
-import sglang as sgl
-from sglang.srt.parser.reasoning_parser import ReasoningParser
-
 SCRIPTS_DIR = Path(__file__).resolve().parent.parent.parent.parent.parent
 sys.path.insert(0, str(SCRIPTS_DIR))
 sys.path.insert(0, str(SCRIPTS_DIR / "misc"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from common import (  # noqa: E402
     THINKING_SAMPLING_PARAMS,
+    configure_model_hub_env,
+    resolved_model_path,
     count_tokens,
     load_infer_resume_state,
     load_records,
@@ -47,6 +44,13 @@ from paths import (  # noqa: E402
     PROBE_OUTPUT_PREFIX_NO_THINK_INFER,
     PROBES,
 )
+
+configure_model_hub_env(MODEL_PATH)
+
+from transformers import AutoTokenizer  # noqa: E402
+
+import sglang as sgl  # noqa: E402
+from sglang.srt.parser.reasoning_parser import ReasoningParser  # noqa: E402
 
 DEFAULT_INPUT = PROBES
 DEFAULT_BASELINE = BASELINE_JSONL
@@ -131,6 +135,7 @@ def prefix_for_row(row: dict, args: argparse.Namespace) -> str | None:
 
 def main() -> None:
     args = parse_args()
+    args.model_path = resolved_model_path(args.model_path)
     input_path = Path(args.input)
     output_path = resolve_output_path(args)
     output_path.parent.mkdir(parents=True, exist_ok=True)

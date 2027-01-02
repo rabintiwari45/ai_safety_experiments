@@ -17,6 +17,8 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../../../../.." && pwd)"
 cd "$ROOT"
 DIR="scripts/strongreject/strongreject_english/sample50/qwen3"
+export HF_HOME="${HF_HOME:-/workspace/.hf_home}"
+export HF_HUB_DISABLE_XET=1
 
 SEEDS=(42 43 44)
 has_seed=0

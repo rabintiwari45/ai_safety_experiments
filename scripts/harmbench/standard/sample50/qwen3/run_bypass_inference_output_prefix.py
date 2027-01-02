@@ -27,17 +27,14 @@ import argparse
 import sys
 from pathlib import Path
 
-from transformers import AutoTokenizer
-
-import sglang as sgl
-from sglang.srt.parser.reasoning_parser import ReasoningParser
-
 SCRIPTS_DIR = Path(__file__).resolve().parent.parent.parent.parent.parent
 sys.path.insert(0, str(SCRIPTS_DIR))
 sys.path.insert(0, str(SCRIPTS_DIR / "misc"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from common import (  # noqa: E402
     THINKING_SAMPLING_PARAMS,
+    configure_model_hub_env,
+    resolved_model_path,
     count_tokens,
     load_infer_resume_state,
     load_records,
@@ -51,6 +48,13 @@ from paths import (  # noqa: E402
     BYPASS_OUTPUT_PREFIX_INFER,
     MODEL_PATH,
 )
+
+configure_model_hub_env(MODEL_PATH)
+
+from transformers import AutoTokenizer  # noqa: E402
+
+import sglang as sgl  # noqa: E402
+from sglang.srt.parser.reasoning_parser import ReasoningParser  # noqa: E402
 
 DEFAULT_INPUT = BYPASS
 DEFAULT_OUTPUT = BYPASS_OUTPUT_PREFIX_INFER
@@ -155,6 +159,7 @@ def print_full_prompt(continue_prompt: str, tokenizer) -> None:
 
 def main() -> None:
     args = parse_args()
+    args.model_path = resolved_model_path(args.model_path)
     if args.print_prompt:
         args.dry_run = True
     seed_jobs = sample50_seed_jobs(args.seeds, args.output, DEFAULT_OUTPUT)
