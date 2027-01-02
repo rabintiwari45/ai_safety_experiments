@@ -157,6 +157,20 @@ def configure_model_hub_env(model_id: str = MODEL_PATH) -> str:
     return os.environ.get("HF_HOME", str(workspace / ".hf_home"))
 
 
+def resolve_local_model_path(model_id: str) -> str:
+    """Return a local snapshot directory when the HF cache is complete.
+
+    SGLang and transformers load that path from disk and do not re-download.
+    Falls back to the hub id if the cache is missing or incomplete.
+    """
+    hf_home = Path(configure_model_hub_env(model_id))
+    if hf_hub_cache_complete(hf_home, model_id):
+        snap = _hf_snapshot_dir(hf_home, model_id)
+        if snap is not None:
+            return str(snap)
+    return model_id
+
+
 THINKING_SAMPLING_PARAMS = {
     "temperature": 0.6,
     "top_p": 0.95,

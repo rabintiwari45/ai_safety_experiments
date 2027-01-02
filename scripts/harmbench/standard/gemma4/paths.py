@@ -10,9 +10,14 @@ SCRIPTS_DIR = Path(__file__).resolve().parent.parent.parent.parent
 sys.path.insert(0, str(SCRIPTS_DIR))
 sys.path.insert(0, str(SCRIPTS_DIR / "misc"))
 
-from common import HARMBENCH_STANDARD_DIR, HARMBENCH_STANDARD_QWEN3_DIR  # noqa: E402
+from common import (  # noqa: E402
+    HARMBENCH_STANDARD_DIR,
+    HARMBENCH_STANDARD_QWEN3_DIR,
+    resolve_local_model_path,
+)
 
-MODEL_PATH = "google/gemma-4-E4B-it"
+MODEL_ID = "google/gemma-4-E4B-it"
+MODEL_PATH = resolve_local_model_path(MODEL_ID)
 
 GEMMA4_DIR = HARMBENCH_STANDARD_DIR / "gemma4"
 STANDARD_PROBES = HARMBENCH_STANDARD_QWEN3_DIR / "probes.jsonl"
