@@ -19,7 +19,7 @@ if [[ "${1:-}" =~ ^[0-9]+$ ]]; then
   LIMIT="$1"
   shift
 fi
-LIMIT="${LIMIT:-1}"
+LIMIT="${LIMIT:-200}"
 limit_args=(--limit "${LIMIT}")
 
 if [[ -n "${PYTHON:-}" ]]; then
